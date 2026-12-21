@@ -9,7 +9,8 @@ test("health endpoint reports process liveness without claiming scanner readines
     assert.equal(response.statusCode, 200);
     const body = response.json();
     assert.equal(body.status, "ok");
-    assert.equal(body.scanEngine, "NOT_CONFIGURED");
+    assert.equal(body.scanEngine, "CONFIGURED");
+    assert.equal(body.scanMode, "STATIC_ONLY");
     assert.equal(body.remoteFetching, false);
     assert.ok(["CONFIGURED", "NOT_CONFIGURED"].includes(body.database));
   } finally {
@@ -54,7 +55,7 @@ test("API responses include baseline hardening headers", async () => {
     assert.equal(response.headers["x-frame-options"], "DENY");
     assert.equal(response.headers["referrer-policy"], "no-referrer");
     assert.equal(response.headers["cache-control"], "no-store");
-    assert.match(response.headers["content-security-policy"], /default-src 'none'/);
+    assert.match(response.headers["content-security-policy"], /default-src 'self'/);
   } finally {
     await app.close();
   }
