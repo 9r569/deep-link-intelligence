@@ -18,6 +18,7 @@ export function buildApp(): FastifyInstance {
         censor: "[REDACTED]"
       }
     },
+    ajv: { customOptions: { removeAdditional: false } },
     bodyLimit: 64 * 1024,
     requestTimeout: 15_000,
     trustProxy: false
