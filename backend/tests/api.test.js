@@ -101,3 +101,27 @@ test("unsupported request content types return a stable error", async () => {
   }
 });
 
+test("validation rate limit cannot be bypassed with spoofed forwarded IP headers", async () => {
+  const app = buildApp();
+  try {
+    let lastResponse;
+    for (let index = 0; index < 31; index += 1) {
+      lastResponse = await app.inject({
+        method: "POST",
+        url: "/api/v1/urls/validate",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": `198.51.100.${index + 1}`
+        },
+        payload: { url: "https://example.com" }
+      });
+    }
+
+    assert.equal(lastResponse.statusCode, 429);
+    assert.equal(lastResponse.json().error, "RATE_LIMITED");
+    assert.ok(Number(lastResponse.headers["retry-after"]) >= 1);
+  } finally {
+    await app.close();
+  }
+});
+
