@@ -66,7 +66,7 @@ This is not yet a deployed security boundary: the proxy is not connected to a br
 | URL syntax validation | Implemented and tested |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
-| HTTPS CONNECT egress proxy | Prototype added; CI verification pending |
+| HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
 | Worker network isolation / firewall | Not implemented |
 | Database provisioned and integrated | Not configured |
 | Isolated browser worker | Not implemented |
