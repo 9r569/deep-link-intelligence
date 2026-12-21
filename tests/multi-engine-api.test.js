@@ -8,7 +8,7 @@ test("scan API returns multi-engine results while remaining offline-only", async
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/urls/scan",
-      payload: { url: "https://paypal.com.attacker.example/login" }
+      payload: { url: "https://paypal.com.attacker.net/login" }
     });
     assert.equal(response.statusCode, 200);
     const body = response.json();
