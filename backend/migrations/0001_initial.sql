@@ -2,7 +2,7 @@
 -- Store minimized scan metadata and evidence only. Never store cookies,
 -- credentials, OTPs, authorization headers, page form values, or raw HTML.
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- PostgreSQL 13+ provides gen_random_uuid() in core.
 
 CREATE TYPE scan_status AS ENUM (
   'queued',
