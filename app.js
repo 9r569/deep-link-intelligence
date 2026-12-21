@@ -135,35 +135,61 @@
     );
   }
 
-  function resultMarkup(item) {
+  function resultMarkup(item, scan = null) {
+    if (!scan) {
+      return `<div class="result-card">
+        <div class="result-title"><strong>Local URL parsing completed</strong><span class="status-pill warning">SCAN NOT RUN</span></div>
+        <div class="result-warning">The DLI scan API did not respond. No security scan result is available.</div>
+      </div>`;
+    }
+    const verdictLabels = {
+      LOW_RISK: "Low risk indicators",
+      SUSPICIOUS: "Suspicious indicators",
+      HIGH_RISK: "High risk indicators",
+      INVALID: "URL rejected"
+    };
+    const findings = Array.isArray(scan.findings) ? scan.findings : [];
+    const findingMarkup = findings.map(finding =>
+      `<div class="provider-row"><span><strong>${escapeHtml(finding.title)}</strong><br><small class="muted">${escapeHtml(finding.detail)}</small></span><b>${escapeHtml(String(finding.severity).toUpperCase())}</b></div>`
+    ).join("");
     return `<div class="result-card">
-      <div class="result-title"><strong>URL format check completed</strong><span class="status-pill warning">NOT A SECURITY VERDICT</span></div>
+      <div class="result-title"><strong>DLI static URL scan completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
       <div class="result-grid">
-        <span>Hostname</span><span>${escapeHtml(item.host)}</span>
-        <span>Protocol</span><span>${escapeHtml(item.protocol)}</span>
-        <span>Path</span><span>${escapeHtml(item.path)}</span>
-        <span>Query string</span><span>${item.queryPresent ? "Present (value not stored)" : "None"}</span>
-        <span>Remote inspection</span><span>Not performed</span>
+        <span>Verdict</span><strong>${escapeHtml(verdictLabels[scan.verdict] || "Unknown")}</strong>
+        <span>Risk score</span><strong>${escapeHtml(String(scan.riskScore))}/100</strong>
+        <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
+        <span>Engine</span><span>${escapeHtml(scan.engine)}</span>
+        <span>Analysis mode</span><span>Offline static heuristics</span>
+        <span>Confidence</span><span>Limited</span>
       </div>
-      <div class="result-warning"><strong>Important:</strong> This check only confirms that the URL can be parsed. It does not establish that the destination is legitimate or safe. No DNS, HTTP, TLS, redirect, reputation or browser checks were performed.</div>
+      <h3>Findings</h3>
+      <div class="history-table">${findingMarkup}</div>
+      <div class="result-warning"><strong>Important:</strong> This scan analyses URL structure and hostname patterns only. DNS, HTTP, TLS, redirects, reputation, malware and browser checks were not performed. A low score does not mean the website is safe.</div>
     </div>`;
   }
 
   async function runForm(input, output) {
     try {
-      const item = inspect(input.value);
-      output.innerHTML = resultMarkup(item);
+      const parsed = parseLocalUrl(input.value);
+      const item = {
+        id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+        host: parsed.hostname,
+        protocol: parsed.protocol.slice(0, -1).toUpperCase(),
+        path: "[path-redacted]",
+        queryPresent: Boolean(parsed.search),
+        time: new Date().toISOString(),
+        status: "STATIC SCAN"
+      };
+      historyItems.unshift(item);
+      historyItems = historyItems.slice(0, 50);
+      persistHistory();
       updateDashboard();
 
-      const apiStatus = document.createElement("div");
-      apiStatus.className = "helper-line";
-      apiStatus.textContent = "Sending URL syntax to DLI API. The target website will not be contacted.";
-      output.append(apiStatus);
-
+      output.innerHTML = '<div class="helper-line">DLI is analysing URL structure and hostname patterns. The destination website will not be contacted.</div>';
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10_000);
       try {
-        const response = await fetch(API_BASE_URL + "/api/v1/urls/validate", {
+        const response = await fetch(API_BASE_URL + "/api/v1/urls/scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: input.value }),
@@ -171,15 +197,16 @@
         });
         clearTimeout(timeout);
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok || payload.valid !== true || payload.inspection !== "NOT_INSPECTED") {
-          throw new Error(payload.error || "API validation unavailable");
+        if (!response.ok || payload.engine !== "DLI_STATIC_HEURISTIC") {
+          throw new Error(payload.error || "DLI scan engine unavailable");
         }
-        apiStatus.textContent = "DLI API validation succeeded. This is URL-format validation only; no DNS, website, reputation or browser inspection was performed.";
+        output.innerHTML = resultMarkup(item, payload);
+        showToast("DLI static URL scan completed.");
       } catch (error) {
         clearTimeout(timeout);
-        apiStatus.textContent = "API unavailable. Local URL parsing completed, but server validation was not confirmed. No remote security scan was run.";
+        output.innerHTML = resultMarkup(item);
+        showToast("Scan engine unavailable. No scan result was produced.");
       }
-      showToast("URL format checked. No remote security scan was run.");
     } catch (error) {
       output.innerHTML = `<div class="result-warning">${escapeHtml(error.message)}</div>`;
     }
