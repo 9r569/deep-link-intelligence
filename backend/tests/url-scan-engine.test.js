@@ -34,3 +34,22 @@ test("static scan never returns query values or URL path contents", () => {
   assert.equal(serialized.includes("secret-value"), false);
   assert.equal(serialized.includes("/reset"), false);
 });
+
+test("scan API exposes static scan results and reports its limited mode", async () => {
+  const { buildApp } = require("../dist/app");
+  const app = buildApp();
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/scan",
+      payload: { url: "https://example.com/" }
+    });
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.engine, "DLI_STATIC_HEURISTIC");
+    assert.equal(body.mode, "STATIC_ONLY");
+    assert.equal(body.checks.dns, "NOT_PERFORMED");
+  } finally {
+    await app.close();
+  }
+});
