@@ -195,9 +195,10 @@
   async function runForm(input, output) {
     let skeletonTimer;
     let timeout;
+    let item = null;
     try {
       const parsed = parseLocalUrl(input.value);
-      const item = {
+      item = {
         id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
         host: parsed.hostname,
         protocol: parsed.protocol.slice(0, -1).toUpperCase(),
@@ -232,11 +233,10 @@
       output.innerHTML = resultMarkup(item, payload);
       showToast("DLI static URL scan completed.");
     } catch (error) {
-      if (error && error.message && error.message.includes("complete, valid URL")) {
-        output.innerHTML = `<div class="result-warning">${escapeHtml(error.message)}</div>`;
+      if (!item) {
+        output.innerHTML = `<div class="result-warning">${escapeHtml(error.message || "Enter a valid HTTP or HTTPS URL.")}</div>`;
       } else {
-        const item = historyItems[0];
-        output.innerHTML = item ? resultMarkup(item) : `<div class="result-warning">${escapeHtml(error.message || "Unable to start inspection.")}</div>`;
+        output.innerHTML = resultMarkup(item);
         showToast("Scan engine unavailable. No scan result was produced.");
       }
     } finally {
