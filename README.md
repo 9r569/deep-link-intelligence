@@ -6,7 +6,7 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 - Responsive dashboard with Overview, Inspect a link, Scan history, Threat intelligence, Settings and Help.
 - Server-side URL syntax validation through the deployed Fastify API.
-- Offline multi-engine URL analysis through `POST /api/v1/urls/scan`: static URL heuristics, brand-domain mismatch, credential-related parameter names, external redirect parameters, and double-encoded URL delimiter detection.
+- Offline multi-engine URL analysis through `POST /api/v1/urls/scan`: static URL heuristics, brand-domain mismatch, credential-related parameter names, external redirect parameters, double-encoded URL delimiter detection, phishing-lure language, domain typosquatting similarity, sensitive-token exposure, executable download intent, and embedded custom app-scheme detection.
 - Per-engine execution status, version, finding counts, explainable findings, and a bounded aggregate heuristic score.
 - Local-only demonstration history stored in the current browser.
 - No navigation to, fetching of, rendering of, or execution from the submitted target URL.
@@ -15,7 +15,7 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 ## Important limitations
 
-A valid URL is not necessarily safe. The current multi-engine suite analyses URL syntax, hostname patterns, known-brand domain mismatches, credential-related parameter names, redirect-style query parameters, and selected encoded delimiters. The redirect engine inspects a parameter value transiently but does not visit the embedded destination. It does not perform DNS lookups, HTTP requests, actual redirect following, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
+A valid URL is not necessarily safe. The current 10-engine offline suite analyses URL syntax, hostname patterns, known-brand domain mismatches, credential-related parameter names, redirect-style query parameters, selected encoded delimiters, phishing-lure language, near-match brand domains, token-like query values, executable file extensions, and embedded custom app schemes. The redirect engine inspects a parameter value transiently but does not visit the embedded destination. It does not perform DNS lookups, HTTP requests, actual redirect following, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
 
 The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and the offline multi-engine suite; it intentionally does not fetch user-supplied URLs.
 
@@ -73,8 +73,9 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Browser-local history | Added |
 | Fastify + TypeScript API | Deployed on Render; health endpoint verified |
 | URL syntax validation | Implemented and tested |
-| Offline multi-engine URL analysis (5 engines) | Implemented; backend and frontend CI tests passed |
+| Offline multi-engine URL analysis (10 engines) | Implemented on feature branch; CI validation pending |
 | Domain impersonation / credential intent / redirect parameter / URL obfuscation detectors | Implemented; regression tests passed |
+| Phishing lure / typosquatting / sensitive URL exposure / download intent / embedded app-scheme detectors | Implemented on feature branch; regression tests added; CI pending |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
@@ -82,7 +83,11 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Deterministic proxy network addressing | Added; host subnet overlap check still required |
 | Host firewall enforcement / bypass tests | Not implemented |
 | PostgreSQL database | Provisioned on Neon; schema and bounded-data migrations applied; API uses a scoped read-only role |
-| DNS / HTTP / TLS / redirect inspection pipeline | Not implemented; outbound inspection disabled |
+| DNS / HTTP / TLS / redirect inspection pipeline | Not enabled in the static scan path; separate live-scan prototype exists and remains gated |
+| Page content / script / visual inspection | Not implemented; isolated browser worker required |
+| QR image decoding | Not implemented; image upload/input contract required |
+| File malware scanning | Not implemented; isolated file-analysis worker required |
+| Threat graph / external threat feeds / AI anomaly model | Not implemented; data providers and model pipeline required |
 | Isolated browser worker | Not implemented; remote inspection disabled |
 | Threat-intelligence providers | Not connected |
 | Production security tests | Not performed |
