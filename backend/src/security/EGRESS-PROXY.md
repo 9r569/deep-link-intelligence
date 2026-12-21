@@ -27,7 +27,8 @@ remains disabled.
   connection time.
 - Keeps TLS end-to-end between the browser and destination. The proxy does not
   terminate TLS, inspect credentials, or rewrite application traffic.
-- Rejects ordinary HTTP proxy requests with 405; it is not an open forward proxy.\n- Bounds concurrent CONNECT requests to 64 by default; excess requests receive 503. The limit is configurable from 1 to 4096 and each slot is released when its client socket closes.
+- Rejects ordinary HTTP proxy requests with 405; it is not an open forward proxy.
+- Bounds concurrent CONNECT requests to 64 by default; excess requests receive 503. The limit is configurable from 1 to 4096 and each slot is released when its client socket closes.
 
 Because it is a blind TLS tunnel, destination certificate validation and SNI
 remain the browser's responsibility. A CONNECT tunnel does not make page content
