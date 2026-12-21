@@ -112,6 +112,7 @@ async function main() {
 
   const firstApp = buildApp();
   const secondApp = buildApp();
+  let firstAppClosed = false;
   try {
     const health = await firstApp.inject({ method: "GET", url: "/api/health" });
     assert.equal(health.statusCode, 200);
@@ -124,11 +125,13 @@ async function main() {
     assert.equal(firstReadiness.json().dependencies.database, "ok");
 
     await firstApp.close();
+    firstAppClosed = true;
     const secondReadiness = await secondApp.inject({ method: "GET", url: "/api/ready" });
     assert.equal(secondReadiness.statusCode, 200);
     assert.equal(secondReadiness.json().dependencies.database, "ok");
   } finally {
-    await Promise.all([firstApp.close(), secondApp.close()]);
+    if (!firstAppClosed) await firstApp.close();
+    await secondApp.close();
   }
 
   process.stdout.write("Database migration integration tests passed.\n");
