@@ -1,13 +1,19 @@
 import { Pool } from "pg";
 
 const connectionString = process.env.DATABASE_URL;
+const configuredPoolMax = Number.parseInt(process.env.DB_POOL_MAX || "5", 10);
+const poolMax = Number.isInteger(configuredPoolMax) &&
+  configuredPoolMax >= 1 &&
+  configuredPoolMax <= 20
+  ? configuredPoolMax
+  : 5;
 
 export const databaseConfigured = Boolean(connectionString);
 
 export const pool = connectionString
   ? new Pool({
       connectionString,
-      max: Number.parseInt(process.env.DB_POOL_MAX || "5", 10),
+      max: poolMax,
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
       statement_timeout: 5_000,
