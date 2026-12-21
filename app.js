@@ -206,7 +206,7 @@
     const coverage = report.coverage || {};
     const reportEvidence = Array.isArray(report.findingEvidence) ? report.findingEvidence : [];
     const evidenceMarkup = reportEvidence.map(entry =>
-      `<div class="report-evidence-item"><strong>${escapeHtml(entry.ruleCode)} · ${escapeHtml(entry.title)}</strong><p>${escapeHtml(entry.explanation)}</p></div>`
+      `<div class="report-evidence-item"><strong>${escapeHtml(entry.ruleCode)} · ${escapeHtml(entry.title)}</strong><small class="muted">Engine: ${escapeHtml(entry.engineId || "static-url-rules")}</small><p>${escapeHtml(entry.explanation)}</p></div>`
     ).join("");
     return `<div class="result-card">
       <div class="result-title"><strong>DLI multi-engine analysis completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
