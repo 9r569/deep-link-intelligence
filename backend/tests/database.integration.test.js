@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { Client } = require("pg");
+const { randomBytes } = require("node:crypto");
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -96,7 +97,7 @@ async function main() {
       client,
       `INSERT INTO scan_evidence (scan_id, category, summary, source, details)
        VALUES ($1, $2, $3, $4, $5::jsonb)`,
-      [scanRow.id, "url", "oversized", "test", JSON.stringify({ blob: "x".repeat(40_000) })]
+      [scanRow.id, "url", "oversized", "test", JSON.stringify({ blob: randomBytes(40_000).toString("hex") })]
     );
 
     await client.query("DELETE FROM scans WHERE id = $1", [scanRow.id]);
