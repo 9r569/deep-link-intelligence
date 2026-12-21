@@ -4,13 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { buildApp } = require("../dist/app.js");
 
-test("health endpoint reports the scanner is not configured", async () => {
+test("health endpoint reports static scanner configuration", async () => {
   const app = buildApp();
   try {
     const response = await app.inject({ method: "GET", url: "/api/health" });
     assert.equal(response.statusCode, 200);
     assert.equal(response.json().status, "ok");
-    assert.equal(response.json().scanEngine, "NOT_CONFIGURED");
+    assert.equal(response.json().scanEngine, "CONFIGURED");
+    assert.equal(response.json().scanMode, "STATIC_ONLY");
     assert.equal(response.json().database, "NOT_CONFIGURED");
     assert.equal(response.json().remoteFetching, false);
   } finally {
@@ -36,7 +37,7 @@ test("API responses include baseline security headers", async () => {
     assert.equal(response.headers["x-content-type-options"], "nosniff");
     assert.equal(response.headers["x-frame-options"], "DENY");
     assert.equal(response.headers["cache-control"], "no-store");
-    assert.match(response.headers["content-security-policy"], /default-src 'none'/);
+    assert.match(response.headers["content-security-policy"], /default-src 'self'/);
   } finally {
     await app.close();
   }
