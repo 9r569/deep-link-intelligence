@@ -5,7 +5,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const STORAGE_KEY = "dli.local.history.v2";
   const THEME_KEY = "dli.workspace.theme.v1";
-  const API_BASE_URL = "https://deep-link-intelligence-api.onrender.com";
+  const API_BASE_URL = "";
   const pages = ["overview", "inspect", "history", "intelligence", "settings", "help"];
   const sidebar = $("#sidebar");
   const menuButton = $("#menuButton");
