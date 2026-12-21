@@ -6,7 +6,7 @@ const { Client } = require("pg");
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
-  process.stderr.write("DATABASE_URL is required for database integration tests.\\n");
+  process.stderr.write("DATABASE_URL is required for database integration tests.\n");
   process.exit(2);
 }
 
@@ -37,8 +37,8 @@ async function expectConstraintFailure(client, query, values) {
 async function main() {
   const firstRun = applyMigrations();
   const secondRun = applyMigrations();
-  assert.match(firstRun, /Applied 0001_initial\\.sql/);
-  assert.match(firstRun, /Applied 0002_data_bounds\\.sql/);
+  assert.match(firstRun, /Applied 0001_initial\.sql/);
+  assert.match(firstRun, /Applied 0002_data_bounds\.sql/);
   assert.equal(secondRun.trim(), "", "second migration run must be idempotent");
 
   const client = new Client({
@@ -109,10 +109,10 @@ async function main() {
     await client.end();
   }
 
-  process.stdout.write("Database migration integration tests passed.\\n");
+  process.stdout.write("Database migration integration tests passed.\n");
 }
 
 main().catch((error) => {
-  process.stderr.write("Database integration test failed: " + error.message + "\\n");
+  process.stderr.write("Database integration test failed: " + error.message + "\n");
   process.exitCode = 1;
 });
