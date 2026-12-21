@@ -1,5 +1,86 @@
 export interface Env {
   DLI_WORKER_TOKEN: string;
+  ASSETS: Fetcher;
+}
+
+const RENDER_API_ORIGIN = "https://deep-link-intelligence-api.onrender.com";
+const MAX_API_BODY_BYTES = 64 * 1024;
+const API_TIMEOUT_MS = 16_000;
+const ALLOWED_API_PATHS = new Set([
+  "/api/health",
+  "/api/ready",
+  "/api/v1/urls/scan",
+  "/api/v1/urls/validate"
+]);
+
+async function proxyRenderApi(request: Request): Promise<Response> {
+  const incoming = new URL(request.url);
+  if (!ALLOWED_API_PATHS.has(incoming.pathname)) {
+    return json({ error: "API_ROUTE_NOT_ALLOWED" }, 404);
+  }
+  if (!["GET", "POST", "OPTIONS"].includes(request.method)) {
+    return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+  }
+
+  let body: Uint8Array | undefined;
+  if (request.method !== "GET" && request.method !== "OPTIONS") {
+    if (request.body) {
+      const reader = request.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          total += part.value.byteLength;
+          if (total > MAX_API_BODY_BYTES) {
+            await reader.cancel("DLI API proxy body limit reached");
+            return json({ error: "PAYLOAD_TOO_LARGE" }, 413);
+          }
+          chunks.push(part.value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      body = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+    }
+  }
+
+  const target = new URL(incoming.pathname + incoming.search, RENDER_API_ORIGIN);
+  const headers = new Headers();
+  const contentType = request.headers.get("content-type");
+  const accept = request.headers.get("accept");
+  if (contentType) headers.set("content-type", contentType);
+  if (accept) headers.set("accept", accept);
+
+  try {
+    const upstream = await fetch(target.toString(), {
+      method: request.method,
+      headers,
+      body: body && body.byteLength ? body : undefined,
+      redirect: "manual",
+      signal: AbortSignal.timeout(API_TIMEOUT_MS)
+    });
+    const responseHeaders = new Headers({
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    });
+    const upstreamType = upstream.headers.get("content-type");
+    const retryAfter = upstream.headers.get("retry-after");
+    if (upstreamType) responseHeaders.set("content-type", upstreamType);
+    if (retryAfter) responseHeaders.set("retry-after", retryAfter);
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: responseHeaders
+    });
+  } catch {
+    return json({ error: "UPSTREAM_API_UNAVAILABLE" }, 502);
+  }
 }
 
 const MAX_URL_LENGTH = 2048;
@@ -217,12 +298,16 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.pathname.startsWith("/api/")) {
+      return proxyRenderApi(request);
+    }
+
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ status: "ok", service: "dli-cloudflare-inspector", mode: "ONLINE_HTTP" });
+      return json({ status: "ok", service: "dli-cloudflare-inspector", mode: "ONLINE_HTTP", apiProxy: "CONFIGURED" });
     }
 
     if (request.method !== "POST" || url.pathname !== "/v1/inspect") {
-      return json({ error: "NOT_FOUND" }, 404);
+      return env.ASSETS.fetch(request);
     }
 
     const authorization = request.headers.get("authorization") ?? "";
