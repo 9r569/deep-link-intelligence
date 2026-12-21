@@ -4,8 +4,20 @@ import { validateSubmittedUrl } from "./security/url-validation";
 
 const SERVICE_NAME = "deep-link-intelligence";
 const API_VERSION = "v1";
+const VALIDATION_RATE_LIMIT = 30;
+const VALIDATION_RATE_WINDOW_MS = 60_000;
+const VALIDATION_RATE_MAX_KEYS = 5_000;
+
+interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
 
 export function buildApp(): FastifyInstance {
+  // Per-process abuse control. Production deployments with multiple API
+  // replicas must additionally enforce a shared edge/gateway rate limit.
+  const validationRateBuckets = new Map<string, RateLimitBucket>();
+  let validationRequestCount = 0;
   const app = Fastify({
     logger: {
       level: process.env.LOG_LEVEL || "info",
@@ -74,6 +86,51 @@ export function buildApp(): FastifyInstance {
   // Preliminary validation only: this route never resolves DNS or contacts
   // the supplied destination. A valid result is not a safety verdict.
   app.post<{ Body: { url: string } }>("/api/v1/urls/validate", {
+    onRequest: async (request, reply) => {
+      const now = Date.now();
+      const key = request.ip; // trustProxy=false: ignore client-supplied X-Forwarded-For.
+      let bucket = validationRateBuckets.get(key);
+
+      if (!bucket || bucket.resetAt <= now) {
+        if (validationRateBuckets.size >= VALIDATION_RATE_MAX_KEYS) {
+          // Opportunistic bounded cleanup; never allow attacker-controlled
+          // client identities to grow this map without limit.
+          for (const [address, entry] of validationRateBuckets) {
+            if (entry.resetAt <= now) validationRateBuckets.delete(address);
+          }
+        }
+
+        if (!validationRateBuckets.has(key) &&
+            validationRateBuckets.size >= VALIDATION_RATE_MAX_KEYS) {
+          reply.header("Retry-After", "60");
+          return reply.code(503).send({
+            error: "RATE_LIMIT_CAPACITY",
+            message: "Request capacity is temporarily unavailable."
+          });
+        }
+
+        bucket = { count: 0, resetAt: now + VALIDATION_RATE_WINDOW_MS };
+        validationRateBuckets.set(key, bucket);
+      }
+
+      bucket.count += 1;
+      validationRequestCount += 1;
+
+      if (validationRequestCount % 100 === 0) {
+        for (const [address, entry] of validationRateBuckets) {
+          if (entry.resetAt <= now) validationRateBuckets.delete(address);
+        }
+      }
+
+      if (bucket.count > VALIDATION_RATE_LIMIT) {
+        const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+        reply.header("Retry-After", String(retryAfter));
+        return reply.code(429).send({
+          error: "RATE_LIMITED",
+          message: "Too many URL validation requests. Try again later."
+        });
+      }
+    },
     schema: {
       body: {
         type: "object",
