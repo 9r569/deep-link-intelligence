@@ -217,7 +217,8 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   const baseFindings = hasBrandDomainMismatch
     ? base.findings.filter((item) => item.code !== "BRAND_NAME_IN_HOST")
     : base.findings;
-  executions[0].findingCount = baseFindings.length;
+  const staticEngineExecution = executions.find((item) => item.id === "static-url-rules");
+  if (staticEngineExecution) staticEngineExecution.findingCount = baseFindings.length;
 
   const seen = new Set<string>();
   const findings = [...baseFindings, ...extraFindings].filter((item) => {
