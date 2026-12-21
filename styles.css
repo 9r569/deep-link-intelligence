@@ -26,3 +26,18 @@
 @media(prefers-reduced-motion:reduce){
   .sidebar,.sidebar-overlay{transition:none!important}
 }
+
+/* Keep the workspace header visible while the page content scrolls. */
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:15;
+  background:var(--bg);
+  box-shadow:0 1px 0 var(--line);
+}
+@media(max-width:1050px){
+  .topbar{margin:0 -26px;padding:0 26px}
+}
+@media(max-width:720px){
+  .topbar{margin:0 -18px;padding:0 18px}
+}
