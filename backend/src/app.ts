@@ -117,7 +117,7 @@ export function buildApp(): FastifyInstance {
     apiVersion: API_VERSION,
     scanEngine: "CONFIGURED",
     analysisEngineSuite: "DLI_MULTI_ENGINE_V1",
-    configuredAnalysisEngines: 5,
+    configuredAnalysisEngines: 10,
     scanMode: liveScanningEnabled ? "LIVE_NETWORK" : "STATIC_ONLY",
     database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
     remoteFetching: liveScanningEnabled

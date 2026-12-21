@@ -1,5 +1,6 @@
 import { scanUrl, type ScanFinding, type UrlScanResult } from "./url-scan-engine";
 import { validateSubmittedUrl } from "./url-validation";
+import { ADVANCED_URL_DETECTORS } from "./advanced-url-detectors";
 
 export type EngineState = "COMPLETED" | "SKIPPED_INVALID";
 
@@ -167,6 +168,21 @@ const DETECTORS: Detector[] = [
     run: detectEncodedObfuscation
   }
 ];
+
+for (const detector of ADVANCED_URL_DETECTORS) {
+  DETECTORS.push({
+    id: detector.id,
+    name: detector.name,
+    version: detector.version,
+    run: (raw, hostname) => {
+      try {
+        return detector.run({ raw, hostname, parsed: new URL(raw) });
+      } catch {
+        return [];
+      }
+    }
+  });
+}
 
 /**
  * Runs independent offline detectors over the submitted URL.
