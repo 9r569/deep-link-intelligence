@@ -174,7 +174,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         return;
       }
 
-      client.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: DLI-Egress\\r\\n\\r\\n");
+      client.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: DLI-Egress\r\n\r\n");
       if (head.length > 0) upstream.write(head);
 
       upstream.on("error", () => client.destroy());
