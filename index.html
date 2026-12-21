@@ -14,7 +14,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Main sidebar">
       <a class="brand" href="#overview" aria-label="Deep Link Intelligence home">
         <span class="brand-mark">D<span>LI</span></span>
         <span class="brand-copy"><strong>Deep Link</strong><small>INTELLIGENCE</small></span>
@@ -39,22 +39,22 @@
 
     <main class="main">
       <header class="topbar">
-        <button class="menu-button" id="menuButton" aria-label="Toggle navigation">☰</button>
+        <button class="menu-button" id="menuButton" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="breadcrumb">Workspace <span>/</span> <strong id="crumb">Overview</strong></div>
-        <div class="top-actions"><span class="environment"><i></i> DEMO ENVIRONMENT</span><button class="theme-button" id="themeButton" aria-label="Toggle theme">◐</button></div>
+        <div class="top-actions"><span class="environment"><i></i> LOCAL WORKSPACE</span><button class="theme-button" id="themeButton" aria-label="Toggle theme">◐</button></div>
       </header>
 
       <section class="page active" id="page-overview">
         <div class="page-heading"><div><div class="eyebrow">SECURITY WORKSPACE</div><h1>Link intelligence, <span>with clarity.</span></h1><p>Review a URL before you decide whether to open it.</p></div><button class="primary-button" data-go="inspect">＋ Inspect a link</button></div>
-        <div class="notice"><span class="notice-icon">!</span><div><strong>Preview mode — inspection engine is not configured</strong><p>This page currently performs local URL-format checks only. It does not visit websites, resolve domains, follow redirects or verify whether a link is safe.</p></div><span class="notice-state">NOT CONFIGURED</span></div>
+        <div class="notice"><span class="notice-icon">!</span><div><strong>Workspace ready — remote inspection engine is not connected</strong><p>This page currently performs local URL-format checks only. It does not visit websites, resolve domains, follow redirects or verify whether a link is safe.</p></div><span class="notice-state">NOT CONFIGURED</span></div>
         <div class="metric-grid">
-          <article class="metric-card"><div class="metric-label">Inspections in this browser</div><div class="metric-value" id="metricTotal">0</div><div class="metric-foot">Local demonstration history</div></article>
+          <article class="metric-card"><div class="metric-label">Inspections in this browser</div><div class="metric-value" id="metricTotal">0</div><div class="metric-foot">Local inspection history</div></article>
           <article class="metric-card"><div class="metric-label">Confirmed threats</div><div class="metric-value">—</div><div class="metric-foot">No threat feed connected</div></article>
           <article class="metric-card"><div class="metric-label">Engine status</div><div class="metric-value metric-offline">Offline</div><div class="metric-foot">Remote analysis unavailable</div></article>
         </div>
         <div class="content-grid">
           <article class="panel quick-panel"><div class="panel-heading"><div><h2>Start an inspection</h2><p>Paste the complete URL you want to review.</p></div><span class="step-number">01</span></div><form id="quickForm" class="url-form"><label for="quickUrl">URL to inspect</label><div class="url-input-wrap"><span>↗</span><input id="quickUrl" type="url" placeholder="https://example.com/path" autocomplete="url" required><button class="primary-button" type="submit">Review URL</button></div></form><div class="helper-line"><span>ⓘ</span> The URL is checked locally in your browser only.</div></article>
-          <article class="panel status-panel"><div class="panel-heading"><div><h2>System status</h2><p>Current capabilities</p></div><span class="status-pill warning">Preview</span></div><ul class="status-list"><li><span class="status-check">✓</span><span>URL syntax validation</span><b>Available</b></li><li><span class="status-pending">–</span><span>DNS & domain intelligence</span><b>Unavailable</b></li><li><span class="status-pending">–</span><span>Redirect & TLS inspection</span><b>Unavailable</b></li><li><span class="status-pending">–</span><span>Isolated browser analysis</span><b>Unavailable</b></li></ul></article>
+          <article class="panel status-panel"><div class="panel-heading"><div><h2>System status</h2><p>Current capabilities</p></div><span class="status-pill warning">Local mode</span></div><ul class="status-list"><li><span class="status-check">✓</span><span>URL syntax validation</span><b>Available</b></li><li><span class="status-pending">–</span><span>DNS & domain intelligence</span><b>Unavailable</b></li><li><span class="status-pending">–</span><span>Redirect & TLS inspection</span><b>Unavailable</b></li><li><span class="status-pending">–</span><span>Isolated browser analysis</span><b>Unavailable</b></li></ul></article>
         </div>
         <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent inspections</h2><p>Your local browser history</p></div><a href="#history" class="text-link">View history →</a></div><div id="recentList" class="empty-state">No inspections yet. Start by reviewing a URL above.</div></article>
       </section>
@@ -73,9 +73,10 @@
 
       <section class="page" id="page-help"><div class="page-heading"><div><div class="eyebrow">DOCUMENTATION</div><h1>Help & <span>guidance.</span></h1><p>Understand what this preview does before relying on its output.</p></div></div><div class="help-grid"><article class="panel"><h2>How do I inspect a link?</h2><p>Open Inspect a link, paste the complete URL and select Analyze URL. The preview parses the URL locally and reports basic components.</p></article><article class="panel"><h2>Does a valid URL mean safe?</h2><p>No. Syntax validation only confirms that the browser can parse the address. It says nothing about the destination's trustworthiness.</p></article><article class="panel"><h2>Does this page open the link?</h2><p>No. The frontend does not navigate to, fetch, render or execute content from the submitted target URL.</p></article><article class="panel"><h2>What is needed for full scanning?</h2><p>A secured API, isolated disposable browser worker, controlled network egress, threat-intelligence sources, evidence storage and security testing.</p></article></div></section>
 
-      <footer class="footer"><span>DEEP LINK INTELLIGENCE</span><span>Defensive URL review · Preview build</span></footer>
+      <footer class="footer"><span>DEEP LINK INTELLIGENCE</span><span>Defensive URL review · Frontend workspace</span></footer>
     </main>
   </div>
+  <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="Close navigation" tabindex="-1"></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
