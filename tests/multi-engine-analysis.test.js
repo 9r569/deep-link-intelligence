@@ -6,7 +6,7 @@ test("multi-engine suite runs all offline engines for a valid URL", () => {
   const result = scanUrlWithEngines("https://example.com/");
   assert.equal(result.engine, "DLI_STATIC_HEURISTIC");
   assert.equal(result.engineSuite, "DLI_MULTI_ENGINE_V1");
-  assert.equal(result.analysisEngines.length, 5);
+  assert.equal(result.analysisEngines.length, 10);
   assert.ok(result.analysisEngines.every(engine => engine.status === "COMPLETED"));
   assert.equal(new Set(result.findings.map(item => item.code)).size, result.findings.length);
 });
@@ -44,4 +44,32 @@ test("invalid URLs skip every detector and remain rejected", () => {
   assert.equal(result.verdict, "INVALID");
   assert.ok(result.analysisEngines.every(engine => engine.status === "SKIPPED_INVALID"));
   assert.equal(result.analysisEngines.reduce((sum, engine) => sum + engine.findingCount, 0), 1);
+});
+
+test("phishing lure engine detects urgency and reward-bait URL patterns", () => {
+  const result = scanUrlWithEngines("https://example.com/urgent-account-suspended");
+  assert.ok(result.findings.some(item => item.code === "PHISHING_LURE_LANGUAGE"));
+});
+
+test("typosquatting engine detects a one-character brand-domain lookalike", () => {
+  const result = scanUrlWithEngines("https://paypa1.com/");
+  assert.ok(result.findings.some(item => item.code === "DOMAIN_TYPOSQUATTING_SIMILARITY"));
+});
+
+test("sensitive URL exposure engine flags token-like values without disclosing them", () => {
+  const secret = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456";
+  const result = scanUrlWithEngines("https://example.com/callback?state=" + secret);
+  assert.ok(result.findings.some(item => item.code === "POSSIBLE_SECRET_IN_URL"));
+  assert.equal(JSON.stringify(result).includes(secret), false);
+});
+
+test("download intent engine identifies executable paths without fetching files", () => {
+  const result = scanUrlWithEngines("https://example.com/download/client.apk");
+  assert.ok(result.findings.some(item => item.code === "EXECUTABLE_DOWNLOAD_PATH"));
+  assert.equal(result.checks.malware, "NOT_PERFORMED");
+});
+
+test("embedded app scheme engine detects nested custom schemes without launching them", () => {
+  const result = scanUrlWithEngines("https://example.com/open?target=mybank%3A%2F%2Ftransfer");
+  assert.ok(result.findings.some(item => item.code === "EMBEDDED_CUSTOM_APP_SCHEME"));
 });
