@@ -2,6 +2,7 @@ import { domainToASCII } from "node:url";
 import { isIP } from "node:net";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { connect as netConnect, type Socket } from "node:net";
+import { Duplex } from "node:stream";
 import { resolvePublicHost, type DnsResolver, type ResolvedAddress } from "./dns-validation";
 
 export interface ConnectTarget {
@@ -111,7 +112,7 @@ const defaultPinnedConnector: PinnedConnector = (address, port, timeoutMs) =>
       resolve(connection);
     });
   });
-function sendProxyError(client: Socket, status: number, reason: string): void {
+function sendProxyError(client: Duplex, status: number, reason: string): void {
   if (client.destroyed) return;
   client.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
