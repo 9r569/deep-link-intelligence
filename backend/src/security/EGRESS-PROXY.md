@@ -27,7 +27,7 @@ remains disabled.
   connection time.
 - Keeps TLS end-to-end between the browser and destination. The proxy does not
   terminate TLS, inspect credentials, or rewrite application traffic.
-- Rejects ordinary HTTP proxy requests with 405; it is not an open forward proxy.
+- Rejects ordinary HTTP proxy requests with 405; it is not an open forward proxy.\n- Bounds concurrent CONNECT requests to 64 by default; excess requests receive 503. The limit is configurable from 1 to 4096 and each slot is released when its client socket closes.
 
 Because it is a blind TLS tunnel, destination certificate validation and SNI
 remain the browser's responsibility. A CONNECT tunnel does not make page content
@@ -61,7 +61,7 @@ trusted and does not replace browser isolation.
   is rejected. Do not silently bypass the proxy for HTTP URLs.
 - There is no authentication protocol in this component. Isolation and network
   policy must restrict access to the worker only before deployment.
-- There are no connection/concurrency/byte quotas yet.
+- A process-wide concurrency cap exists, but there is no worker identity, per-worker\n  quota, byte accounting or distributed rate limiting.
 - The proxy has not been deployed in a container or network namespace.
 - The integration tests use injected DNS answers and a fake upstream stream;
   they do not contact external destinations.
@@ -71,7 +71,7 @@ trusted and does not replace browser isolation.
 
 - Every CONNECT authority is parsed strictly and only TCP/443 is permitted.
 - The full DNS answer set is validated; any unsafe answer fails closed.
-- The actual TCP connect receives a validated literal IP and never the hostname.
+- The actual TCP connect receives a validated literal IP and never the hostname.\n- Concurrent CONNECT work is bounded and excess requests are rejected without\n  invoking DNS or the connector.
 - No retries reuse a stale DNS answer set.
 - A rejected DNS set never invokes the connector.
 - CONNECT is a blind TLS tunnel; TLS is not intercepted.
