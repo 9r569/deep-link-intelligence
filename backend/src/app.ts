@@ -113,7 +113,7 @@ export function buildApp(): FastifyInstance {
     service: SERVICE_NAME,
     apiVersion: API_VERSION,
     scanEngine: "CONFIGURED",
-    scanMode: "STATIC_ONLY",
+    scanMode: liveScanningEnabled ? "LIVE_NETWORK" : "STATIC_ONLY",
     database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
     remoteFetching: liveScanningEnabled
   }));
@@ -180,7 +180,9 @@ export function buildApp(): FastifyInstance {
         properties: { url: { type: "string", minLength: 1, maxLength: 2048 } }
       }
     }
-  }, async (request) => liveScanningEnabled\n    ? scanUrlLive(request.body.url)\n    : scanUrl(request.body.url));
+  }, async (request) => liveScanningEnabled
+    ? scanUrlLive(request.body.url)
+    : scanUrl(request.body.url));
 
   // Preliminary validation only: this route never resolves DNS or contacts
   // the supplied destination. A valid result is not a safety verdict.
