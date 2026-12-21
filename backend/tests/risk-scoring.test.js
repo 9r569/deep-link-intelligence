@@ -27,6 +27,12 @@ test("risk assessment exposes the category breakdown and discounts correlated si
   assert.equal(result.level, "MEDIUM");
 });
 
+test("a score in the high band is labelled HIGH", () => {
+  const result = assessRisk([finding("BRAND_DOMAIN_SUFFIX_MISMATCH", 40, "high")]);
+  assert.equal(result.score, 40);
+  assert.equal(result.level, "HIGH");
+});
+
 test("independent high-risk categories accumulate and critical level is explicit", () => {
   const result = assessRisk([
     finding("BRAND_DOMAIN_SUFFIX_MISMATCH", 32, "high"),
