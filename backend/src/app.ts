@@ -91,7 +91,10 @@ export function buildApp(): FastifyInstance {
     "/": { file: "index.html", contentType: "text/html; charset=utf-8" },
     "/index.html": { file: "index.html", contentType: "text/html; charset=utf-8" },
     "/styles.css": { file: "styles.css", contentType: "text/css; charset=utf-8" },
-    "/app.js": { file: "app.js", contentType: "application/javascript; charset=utf-8" },\n    "/manifest.webmanifest": { file: "manifest.webmanifest", contentType: "application/manifest+json; charset=utf-8" },\n    "/sw.js": { file: "sw.js", contentType: "application/javascript; charset=utf-8" },\n    "/icons/dli-icon.svg": { file: "icons/dli-icon.svg", contentType: "image/svg+xml" }
+    "/app.js": { file: "app.js", contentType: "application/javascript; charset=utf-8" },
+    "/manifest.webmanifest": { file: "manifest.webmanifest", contentType: "application/manifest+json; charset=utf-8" },
+    "/sw.js": { file: "sw.js", contentType: "application/javascript; charset=utf-8" },
+    "/icons/dli-icon.svg": { file: "icons/dli-icon.svg", contentType: "image/svg+xml" }
   };
 
   app.get("/", async (_request, reply) => {
