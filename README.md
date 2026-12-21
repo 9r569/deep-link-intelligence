@@ -6,7 +6,8 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 - Responsive dashboard with Overview, Inspect a link, Scan history, Threat intelligence, Settings and Help.
 - Server-side URL syntax validation through the deployed Fastify API.
-- Offline static URL heuristic scanning through `POST /api/v1/urls/scan`, including explainable findings and a bounded risk score.
+- Offline multi-engine URL analysis through `POST /api/v1/urls/scan`: static URL heuristics, brand-domain mismatch, credential-related parameter names, external redirect parameters, and double-encoded URL delimiter detection.
+- Per-engine execution status, version, finding counts, explainable findings, and a bounded aggregate heuristic score.
 - Local-only demonstration history stored in the current browser.
 - No navigation to, fetching of, rendering of, or execution from the submitted target URL.
 - Static scan results explicitly identify checks that were not performed; query values and URL paths are not returned or stored by the scan engine.
@@ -14,7 +15,7 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 ## Important limitations
 
-A valid URL is not necessarily safe. The current static engine analyses URL syntax and selected hostname/path patterns only. It does not perform DNS lookups, HTTP requests, redirect analysis, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
+A valid URL is not necessarily safe. The current multi-engine suite analyses URL syntax, hostname patterns, known-brand domain mismatches, credential-related parameter names, redirect-style query parameters, and selected encoded delimiters. The redirect engine inspects a parameter value transiently but does not visit the embedded destination. It does not perform DNS lookups, HTTP requests, actual redirect following, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
 
 The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and offline static heuristics; it intentionally does not fetch user-supplied URLs.
 
@@ -72,7 +73,8 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Browser-local history | Added |
 | Fastify + TypeScript API | Deployed on Render; health endpoint verified |
 | URL syntax validation | Implemented and tested |
-| Offline static URL heuristic engine | Implemented; CI verification pending |
+| Offline multi-engine URL analysis (5 engines) | Implemented; CI verification pending |
+| Domain impersonation / credential intent / redirect parameter / URL obfuscation detectors | Implemented; CI verification pending |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
