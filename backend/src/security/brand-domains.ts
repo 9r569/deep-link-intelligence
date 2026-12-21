@@ -23,7 +23,7 @@ export interface BrandDomainClassification {
  * not a complete or authoritative brand-domain database.
  */
 export function classifyBrandHostname(hostname: string): BrandDomainClassification {
-  const host = hostname.toLowerCase().replace(/\\.$/, "");
+  const host = hostname.toLowerCase().replace(/\.$/, "");
   const labels = host.split(".");
   const officialBrands: string[] = [];
   const unverifiedBrandTerms: string[] = [];
