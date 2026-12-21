@@ -181,11 +181,18 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
       released = true;
       activeConnects = Math.max(0, activeConnects - 1);
     };
+    const abortPendingDns = () => {
+      if (!processingComplete) dnsAbortController.abort();
+    };
     client.once("close", () => {
       clientClosed = true;
-      dnsAbortController.abort();
+      abortPendingDns();
       releaseSlotIfFinished();
     });
+    // A peer may half-close or reset its socket before Node emits close.
+    // Cancel DNS immediately while the CONNECT request is still being prepared.
+    client.once("end", abortPendingDns);
+    client.once("error", abortPendingDns);
     client.pause();
 
     void (async () => {
