@@ -88,7 +88,7 @@ test("unsupported request content types return a stable error", async () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/urls/validate",
-      headers: { "content-type": "text/plain" },
+      headers: { "content-type": "application/xml" },
       payload: "https://example.com"
     });
     assert.equal(response.statusCode, 415);
