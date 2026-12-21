@@ -40,6 +40,7 @@ export function buildApp(): FastifyInstance {
     service: SERVICE_NAME,
     apiVersion: API_VERSION,
     scanEngine: "NOT_CONFIGURED",
+    database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
     remoteFetching: false
   }));
 
