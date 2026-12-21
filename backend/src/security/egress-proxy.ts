@@ -33,7 +33,7 @@ export interface EgressProxyOptions {
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 const DEFAULT_DNS_TIMEOUT_MS = 5_000;
 const DEFAULT_TUNNEL_IDLE_TIMEOUT_MS = 60_000;
-const DEFAULT_MAX_CONCURRENT_CONNECTS = 128;
+const DEFAULT_MAX_CONCURRENT_CONNECTS = 64;
 const MAX_AUTHORITY_LENGTH = 512;
 
 export function parseConnectAuthority(authority: string): ConnectTargetResult {
