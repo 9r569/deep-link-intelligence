@@ -11,7 +11,7 @@ test("health endpoint reports process liveness without claiming scanner readines
     assert.equal(body.status, "ok");
     assert.equal(body.scanEngine, "NOT_CONFIGURED");
     assert.equal(body.remoteFetching, false);
-    assert.equal("database" in body, false);
+    assert.ok(["CONFIGURED", "NOT_CONFIGURED"].includes(body.database));
   } finally {
     await app.close();
   }
