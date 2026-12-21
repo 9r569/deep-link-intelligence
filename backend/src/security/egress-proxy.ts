@@ -200,6 +200,18 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         return;
       }
 
+      const clientSocket = client as Socket;
+      const destroyTunnel = () => {
+        client.destroy();
+        upstream.destroy();
+      };
+      clientSocket.setTimeout(tunnelIdleTimeoutMs, destroyTunnel);
+      // Production connectors return net.Socket instances. Guard the method
+      // so lightweight injected test doubles remain usable.
+      if (typeof upstream.setTimeout === "function") {
+        upstream.setTimeout(tunnelIdleTimeoutMs, destroyTunnel);
+      }
+
       client.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: DLI-Egress\r\n\r\n");
       if (head.length > 0) upstream.write(head);
 
