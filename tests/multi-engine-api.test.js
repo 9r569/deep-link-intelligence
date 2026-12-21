@@ -13,7 +13,7 @@ test("scan API returns multi-engine results while remaining offline-only", async
     assert.equal(response.statusCode, 200);
     const body = response.json();
     assert.equal(body.engineSuite, "DLI_MULTI_ENGINE_V1");
-    assert.equal(body.analysisEngines.length, 5);
+    assert.equal(body.analysisEngines.length, 10);
     assert.equal(body.mode, "STATIC_ONLY");
     assert.equal(body.checks.dns, "NOT_PERFORMED");
     assert.equal(body.checks.http, "NOT_PERFORMED");
