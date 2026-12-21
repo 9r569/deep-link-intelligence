@@ -150,21 +150,22 @@
 .startup-brand{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center}
 .startup-emblem{position:relative;width:112px;height:112px;display:grid;place-items:center;margin-bottom:28px}
 .startup-emblem-core{
-  width:70px;height:70px;display:grid;place-items:center;border-radius:22px;
-  color:#101820;background:linear-gradient(145deg,#7dd3fc,#38bdf8 62%,#168fc1);
-  box-shadow:0 0 34px rgba(56,189,248,.28),inset 0 1px 0 rgba(255,255,255,.55);
-  font-size:21px;font-weight:900;letter-spacing:-1.5px;animation:startup-core 1.8s ease-in-out infinite;
+  width:76px;height:76px;display:grid;place-items:center;border-radius:50%;
+  color:#dff6ff;background:radial-gradient(circle at 35% 28%,#244e65,#101820 72%);
+  border:7px solid #38bdf8;border-right-color:rgba(56,189,248,.22);
+  box-shadow:0 0 30px rgba(56,189,248,.3),inset 0 0 18px rgba(56,189,248,.12);
+  font-size:18px;font-weight:900;letter-spacing:-1px;animation:startup-core 1.8s ease-in-out infinite;
 }
-.startup-orbit{position:absolute;inset:5px;border:1px solid rgba(125,211,252,.35);border-radius:50%;transform:rotate(-28deg) scaleY(.58);animation:startup-orbit 3.2s linear infinite}
-.startup-orbit-two{inset:0 12px;border-color:rgba(56,189,248,.25);transform:rotate(58deg) scaleY(.62);animation-direction:reverse;animation-duration:4.4s}
-.startup-orbit-dot{position:absolute;top:9px;right:14px;width:9px;height:9px;border-radius:50%;background:#f59e0b;box-shadow:0 0 15px rgba(245,158,11,.8)}
+.startup-orbit{position:absolute;inset:3px;border:2px solid rgba(125,211,252,.42);border-left-color:transparent;border-radius:50%;transform:rotate(-28deg);animation:startup-orbit 2.2s linear infinite}
+.startup-orbit-two{inset:12px;border-width:1px;border-color:rgba(56,189,248,.24);border-top-color:transparent;transform:rotate(58deg);animation-direction:reverse;animation-duration:3.1s}
+.startup-orbit-dot{position:absolute;top:7px;right:15px;width:9px;height:9px;border-radius:50%;background:#f59e0b;box-shadow:0 0 15px rgba(245,158,11,.8)}
 .startup-wordmark{font-size:17px;font-weight:800;letter-spacing:2.1px}
 .startup-wordmark span{color:#38bdf8}
 .startup-caption{margin-top:10px;color:#91a9b9;font-size:9px;font-weight:800;letter-spacing:3px}
 .startup-progress{width:150px;height:3px;margin-top:31px;border-radius:8px;background:#29404f;overflow:hidden}
 .startup-progress span{display:block;width:42%;height:100%;border-radius:8px;background:#38bdf8;box-shadow:0 0 12px #38bdf8;animation:startup-progress 1.15s ease-in-out infinite}
 .app-shell{opacity:0;animation:app-reveal .5s ease .12s forwards}
-@keyframes startup-orbit{to{transform:rotate(332deg) scaleY(.58)}}
+@keyframes startup-orbit{to{transform:rotate(332deg)}}
 @keyframes startup-core{50%{transform:scale(1.055);box-shadow:0 0 46px rgba(56,189,248,.42),inset 0 1px 0 rgba(255,255,255,.55)}}
 @keyframes startup-ring{50%{transform:scale(1.08);opacity:.45}}
 @keyframes startup-progress{0%{transform:translateX(-110%)}100%{transform:translateX(250%)}}
