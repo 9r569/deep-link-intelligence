@@ -136,7 +136,7 @@ export function scanUrl(input: unknown): UrlScanResult {
   }
 
   const riskScore = Math.min(100, findings.reduce((total, finding) => total + finding.points, 0));
-  const verdict = riskScore >= 50 ? "HIGH_RISK" : riskScore >= 20 ? "SUSPICIOUS" : "LOW_RISK";
+  const verdict = riskScore >= 40 ? "HIGH_RISK" : riskScore >= 20 ? "SUSPICIOUS" : "LOW_RISK";
   if (findings.length === 0) {
     add(findings, "NO_STATIC_INDICATORS", "info", "No static indicators detected",
       "No indicators from the current offline rule set were detected. This is not proof that the destination is safe.", 0);
