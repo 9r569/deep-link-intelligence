@@ -173,3 +173,15 @@
   .startup-screen,.startup-emblem-core,.startup-orbit,.startup-screen::before,.startup-screen::after,.startup-progress span,.app-shell{animation:none!important;transition:none!important}
   .app-shell{opacity:1}
 }
+
+
+/* DLI Smart Startup: live API connection status and recovery actions. */
+.startup-status{margin-top:22px;color:#eaf7ff;font-size:14px;font-weight:800;letter-spacing:.2px}
+.startup-detail{max-width:min(82vw,360px);min-height:34px;margin-top:8px;color:#91a9b9;font-size:12px;line-height:1.6;text-align:center}
+.startup-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}
+.startup-actions[hidden]{display:none}
+.startup-actions button{min-height:40px;padding:0 15px;border:1px solid rgba(125,211,252,.45);border-radius:9px;font:700 12px Manrope,sans-serif;cursor:pointer}
+.startup-retry{background:#38bdf8;color:#101820}
+.startup-continue{background:transparent;color:#d9effb}
+.startup-actions button:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.startup-progress span{animation:none!important}}
