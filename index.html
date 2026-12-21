@@ -3,7 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101820">\n  <meta name="mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  <meta name="apple-mobile-web-app-title" content="DLI">\n  <link rel="manifest" href="/manifest.webmanifest">\n  <link rel="icon" href="/icons/dli-icon.svg" type="image/svg+xml">\n  <link rel="apple-touch-icon" href="/icons/dli-icon.svg">
+  <meta name="theme-color" content="#101820">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="DLI">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/dli-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/dli-icon.svg">
   <meta name="description" content="Inspect suspicious URLs with a clear, evidence-led security workflow.">
   <title>Deep Link Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +30,13 @@
       </div>
       <div class="startup-wordmark">DEEP LINK <span>INTELLIGENCE</span></div>
       <div class="startup-caption">SECURE URL WORKSPACE</div>
-      <div class="startup-progress"><span></span></div>
+      <div class="startup-status" id="startupStatus" aria-live="polite">Waking up DLI services...</div>
+      <div class="startup-detail" id="startupDetail">Connecting to the DLI API. This can take a little longer after inactivity.</div>
+      <div class="startup-progress" aria-hidden="true"><span></span></div>
+      <div class="startup-actions" id="startupActions" hidden>
+        <button class="startup-retry" id="startupRetry" type="button">Try again</button>
+        <button class="startup-continue" id="startupContinue" type="button">Continue in limited mode</button>
+      </div>
     </div>
   </div>
   <div class="app-shell" id="appShell">
