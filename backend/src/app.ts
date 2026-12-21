@@ -36,6 +36,12 @@ export function buildApp(): FastifyInstance {
     trustProxy: false
   });
 
+  // The Fastify application owns the shared database pool lifecycle. Any
+  // caller that closes the app also releases PostgreSQL resources.
+  app.addHook("onClose", async () => {
+    await pool?.end();
+  });
+
   app.addHook("onSend", async (_request, reply, payload) => {
     reply
       .header("X-Content-Type-Options", "nosniff")

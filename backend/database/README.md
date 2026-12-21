@@ -28,4 +28,4 @@ Never store credentials, OTPs, cookies, authorization headers, session tokens, f
 
 ## Current limitations
 
-The migration runner and pool are implemented as code, but no production database has been provisioned, configured, migrated, or integration-tested yet.
+The migration runner and pool are implemented. GitHub Actions runs migration and API-readiness integration checks against an ephemeral PostgreSQL 16 service. No production database has been provisioned or configured; production database rollout remains pending.

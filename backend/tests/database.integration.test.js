@@ -5,7 +5,6 @@ const { spawnSync } = require("node:child_process");
 const { Client } = require("pg");
 const { randomBytes } = require("node:crypto");
 const { buildApp } = require("../dist/app");
-const { pool } = require("../dist/database/pool");
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -124,7 +123,6 @@ async function main() {
     assert.equal(readiness.json().dependencies.database, "ok");
   } finally {
     await app.close();
-    await pool?.end();
   }
 
   process.stdout.write("Database migration integration tests passed.\n");

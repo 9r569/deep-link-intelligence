@@ -1,5 +1,4 @@
 import { buildApp } from "./app";
-import { pool } from "./database/pool";
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "0.0.0.0";
@@ -20,15 +19,19 @@ async function start(): Promise<void> {
   }
 }
 
+let shutdownStarted = false;
+
 async function shutdown(signal: string): Promise<void> {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
   app.log.info({ signal }, "Shutting down API server");
   try {
+    // app.close() runs the onClose hook, which closes the database pool.
+    // Let Node exit naturally so pending logs and close callbacks can finish.
     await app.close();
-    await pool?.end();
-    process.exit(0);
   } catch (error) {
     app.log.error(error, "Graceful shutdown failed");
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
