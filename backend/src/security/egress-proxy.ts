@@ -29,6 +29,7 @@ export interface EgressProxyOptions {
   tunnelIdleTimeoutMs?: number;
   maxConcurrentConnects?: number;
   maxTunnelBytes?: number;
+  maxActiveTunnelBytes?: number;
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
@@ -36,6 +37,7 @@ const DEFAULT_DNS_TIMEOUT_MS = 5_000;
 const DEFAULT_TUNNEL_IDLE_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_CONCURRENT_CONNECTS = 64;
 const DEFAULT_MAX_TUNNEL_BYTES = 20 * 1024 * 1024;
+const DEFAULT_MAX_ACTIVE_TUNNEL_BYTES = 64 * 1024 * 1024;
 const MAX_AUTHORITY_LENGTH = 512;
 
 export function parseConnectAuthority(authority: string): ConnectTargetResult {
@@ -133,6 +135,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   const tunnelIdleTimeoutMs = options.tunnelIdleTimeoutMs ?? DEFAULT_TUNNEL_IDLE_TIMEOUT_MS;
   const maxConcurrentConnects = options.maxConcurrentConnects ?? DEFAULT_MAX_CONCURRENT_CONNECTS;
   const maxTunnelBytes = options.maxTunnelBytes ?? DEFAULT_MAX_TUNNEL_BYTES;
+  const maxActiveTunnelBytes = options.maxActiveTunnelBytes ?? DEFAULT_MAX_ACTIVE_TUNNEL_BYTES;
 
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
     throw new Error("connectTimeoutMs must be between 100 and 30000.");
@@ -149,8 +152,12 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   if (!Number.isSafeInteger(maxTunnelBytes) || maxTunnelBytes < 1024 || maxTunnelBytes > 1024 * 1024 * 1024) {
     throw new Error("maxTunnelBytes must be between 1024 and 1073741824.");
   }
+  if (!Number.isSafeInteger(maxActiveTunnelBytes) || maxActiveTunnelBytes < 1024 || maxActiveTunnelBytes > 4 * 1024 * 1024 * 1024) {
+    throw new Error("maxActiveTunnelBytes must be between 1024 and 4294967296.");
+  }
 
   let activeConnects = 0;
+  let activeTunnelBytes = 0;
   const server = createHttpServer((request, response) => {
     response.writeHead(405, {
       "Connection": "close",
@@ -236,11 +243,22 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         upstream.destroy();
       };
       let tunnelBytes = head.length;
-      const accountTunnelBytes = (chunk: Buffer | string) => {
-        tunnelBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
-        if (tunnelBytes > maxTunnelBytes) destroyTunnel();
+      let tunnelBudgetReleased = false;
+      activeTunnelBytes += head.length;
+      const releaseTunnelBudget = () => {
+        if (tunnelBudgetReleased) return;
+        tunnelBudgetReleased = true;
+        activeTunnelBytes = Math.max(0, activeTunnelBytes - tunnelBytes);
       };
-      if (tunnelBytes > maxTunnelBytes) {
+      client.once("close", releaseTunnelBudget);
+      upstream.once("close", releaseTunnelBudget);
+      const accountTunnelBytes = (chunk: Buffer | string) => {
+        const chunkBytes = Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
+        tunnelBytes += chunkBytes;
+        activeTunnelBytes += chunkBytes;
+        if (tunnelBytes > maxTunnelBytes || activeTunnelBytes > maxActiveTunnelBytes) destroyTunnel();
+      };
+      if (tunnelBytes > maxTunnelBytes || activeTunnelBytes > maxActiveTunnelBytes) {
         destroyTunnel();
         return;
       }
