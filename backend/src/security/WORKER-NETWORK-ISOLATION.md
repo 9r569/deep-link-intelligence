@@ -132,6 +132,19 @@ Review the output for internal addresses, interface names, VPN routes and
 infrastructure details before sharing it. The output is required to produce a
 host-specific ruleset and rollback plan; do not guess these values.
 
+Run the separate prerequisite audit on that same Linux Docker host:
+
+```sh
+bash deploy/firewall/audit-host-prerequisites.sh
+```
+
+The audit is read-only and exits non-zero when mandatory platform, Docker,
+firewall-hook or command prerequisites are missing. Warnings require manual
+review, especially IPv6 and bridge-netfilter behavior. A passing result is
+**not** proof that DLI firewall policy is installed or effective; it is only a
+pre-deployment readiness signal. Never treat CI syntax validation as a
+substitute for running this audit and the host-level acceptance suite.
+
 ## Host firewall gate — still required
 
 Do not apply a generic firewall script to a production host. The exact policy
