@@ -39,6 +39,15 @@ server.keepAliveTimeout = 1_000;
 server.maxHeadersCount = 32;
 server.maxConnections = 100;
 
+// Track every accepted TCP socket, including upgraded CONNECT tunnels.
+// Node's server.close() stops accepting new connections but does not reliably
+// close upgraded sockets, so shutdown must explicitly destroy this set.
+const activeSockets = new Set<import("node:net").Socket>();
+server.on("connection", (socket) => {
+  activeSockets.add(socket);
+  socket.once("close", () => activeSockets.delete(socket));
+});
+
 server.listen(port, host, () => {
   process.stdout.write(`DLI egress proxy listening on ${host}:${port}\n`);
 });
