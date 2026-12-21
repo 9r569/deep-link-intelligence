@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { databaseConfigured, pool } from "./database/pool";
 
 const SERVICE_NAME = "deep-link-intelligence";
 const API_VERSION = "v1";
@@ -33,16 +34,42 @@ export function buildApp(): FastifyInstance {
     return payload;
   });
 
+  // Liveness: confirms only that the API process can respond.
   app.get("/api/health", async () => ({
     status: "ok",
     service: SERVICE_NAME,
     apiVersion: API_VERSION,
     scanEngine: "NOT_CONFIGURED",
-    database: "NOT_CONFIGURED",
     remoteFetching: false
   }));
 
-  app.setNotFoundHandler(async (request, reply) => {
+  // Readiness: confirms required infrastructure is available.
+  app.get("/api/ready", async (_request, reply) => {
+    if (!databaseConfigured || !pool) {
+      return reply.code(503).send({
+        status: "not_ready",
+        service: SERVICE_NAME,
+        dependencies: { database: "NOT_CONFIGURED" }
+      });
+    }
+
+    try {
+      await pool.query("SELECT 1");
+      return {
+        status: "ready",
+        service: SERVICE_NAME,
+        dependencies: { database: "ok" }
+      };
+    } catch {
+      return reply.code(503).send({
+        status: "not_ready",
+        service: SERVICE_NAME,
+        dependencies: { database: "unavailable" }
+      });
+    }
+  });
+
+  app.setNotFoundHandler(async (_request, reply) => {
     return reply.code(404).send({
       error: "NOT_FOUND",
       message: "The requested API route does not exist."
