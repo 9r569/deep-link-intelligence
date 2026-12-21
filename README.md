@@ -5,16 +5,18 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 ## Current capabilities
 
 - Responsive dashboard with Overview, Inspect a link, Scan history, Threat intelligence, Settings and Help.
-- Server-side URL syntax validation through the deployed Fastify API, with local browser parsing as fallback.
+- Server-side URL syntax validation through the deployed Fastify API.
+- Offline static URL heuristic scanning through `POST /api/v1/urls/scan`, including explainable findings and a bounded risk score.
 - Local-only demonstration history stored in the current browser.
 - No navigation to, fetching of, rendering of, or execution from the submitted target URL.
+- Static scan results explicitly identify checks that were not performed; query values and URL paths are not returned or stored by the scan engine.
 - Clear status reporting: remote scan engine is **NOT CONFIGURED**.
 
 ## Important limitations
 
-A valid URL is not necessarily safe. This preview does not perform DNS lookups, HTTP requests, redirect analysis, TLS inspection, reputation checks, malware analysis or isolated browser rendering. It must not be used to certify a URL as safe.
+A valid URL is not necessarily safe. The current static engine analyses URL syntax and selected hostname/path patterns only. It does not perform DNS lookups, HTTP requests, redirect analysis, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
 
-The Fastify API is deployed separately on Render at `https://deep-link-intelligence-api.onrender.com`. It validates submitted URL syntax and intentionally does not fetch user-supplied URLs. GitHub Pages serves the frontend.
+The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and offline static heuristics; it intentionally does not fetch user-supplied URLs.
 
 ## Publish with GitHub Pages
 
@@ -39,7 +41,7 @@ npm run build
 npm start
 ```
 
-The health endpoint is available at `http://127.0.0.1:3000/api/health`. The API currently reports the database and scan engine as `NOT_CONFIGURED`; it does not fetch submitted URLs.
+The health endpoint is available at `http://127.0.0.1:3000/api/health`. The API reports the static heuristic engine as `CONFIGURED` with `scanMode: STATIC_ONLY`. The database may independently report `NOT_CONFIGURED`; no destination network requests are made.
 
 ## Security architecture required before real scanning
 
@@ -70,6 +72,7 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Browser-local history | Added |
 | Fastify + TypeScript API | Deployed on Render; health endpoint verified |
 | URL syntax validation | Implemented and tested |
+| Offline static URL heuristic engine | Implemented; CI verification pending |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
@@ -77,6 +80,7 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Deterministic proxy network addressing | Added; host subnet overlap check still required |
 | Host firewall enforcement / bypass tests | Not implemented |
 | PostgreSQL database | Provisioned on Neon; schema and bounded-data migrations applied; API uses a scoped read-only role |
+| DNS / HTTP / TLS / redirect inspection pipeline | Not implemented; outbound inspection disabled |
 | Isolated browser worker | Not implemented; remote inspection disabled |
 | Threat-intelligence providers | Not connected |
 | Production security tests | Not performed |
