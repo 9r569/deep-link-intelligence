@@ -29,4 +29,4 @@ ALTER TABLE threat_indicators
   ADD CONSTRAINT threat_indicator_value_length
     CHECK (char_length(btrim(indicator_value)) BETWEEN 1 AND 2048),
   ADD CONSTRAINT threat_indicator_source_length
-    CHECK (char_length(source) BETWEEN 1 AND 512);
+    CHECK (char_length(btrim(source)) BETWEEN 1 AND 512);
