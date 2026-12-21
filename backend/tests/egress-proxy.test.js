@@ -1,0 +1,138 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const { PassThrough } = require("node:stream");
+const {
+  createEgressProxyServer,
+  parseConnectAuthority
+} = require("../dist/security/egress-proxy");
+
+test("parses strict HTTPS CONNECT authorities and canonicalizes IDNs", () => {
+  assert.deepEqual(parseConnectAuthority("example.com:443"), {
+    ok: true,
+    target: { hostname: "example.com", port: 443, isIpLiteral: false }
+  });
+  assert.deepEqual(parseConnectAuthority("bücher.example:443"), {
+    ok: true,
+    target: { hostname: "xn--bcher-kva.example", port: 443, isIpLiteral: false }
+  });
+  assert.deepEqual(parseConnectAuthority("[2606:2800:220:1:248:1893:25c8:1946]:443"), {
+    ok: true,
+    target: {
+      hostname: "2606:2800:220:1:248:1893:25c8:1946",
+      port: 443,
+      isIpLiteral: true
+    }
+  });
+});
+
+test("rejects malformed authorities, credentials, paths and unsupported ports", () => {
+  for (const authority of [
+    "", "example.com/path", "user@example.com:443",
+    "example.com:443?x=1", "example.com:443#fragment",
+    "example.com,evil.example:443", "bad host:443", "example.com:abc"
+  ]) {
+    assert.equal(parseConnectAuthority(authority).ok, false, authority);
+  }
+  assert.deepEqual(parseConnectAuthority("example.com:8443"), {
+    ok: false, code: "unsupported_connect_port"
+  });
+});
+
+test("rejects unsafe DNS answer sets without invoking the connector", async () => {
+  let connectorCalled = false;
+  const server = createEgressProxyServer({
+    resolver: async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "169.254.169.254", family: 4 }
+    ],
+    connector: async () => {
+      connectorCalled = true;
+      return new PassThrough();
+    }
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const response = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: "127.0.0.1",
+      port: address.port,
+      method: "CONNECT",
+      path: "metadata.example:443"
+    });
+    request.once("connect", (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode);
+    });
+    request.once("error", reject);
+    request.end();
+  });
+
+  assert.equal(response, 403);
+  assert.equal(connectorCalled, false);
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("connects only to a validated literal IP and establishes a blind tunnel", async () => {
+  let connectedAddress;
+  const upstream = new PassThrough();
+  const server = createEgressProxyServer({
+    resolver: async (hostname, options) => {
+      assert.equal(hostname, "public.example");
+      assert.deepEqual(options, { all: true, verbatim: true });
+      return [{ address: "93.184.216.34", family: 4 }];
+    },
+    connector: async (address, port, timeoutMs) => {
+      connectedAddress = { ...address, port, timeoutMs };
+      return upstream;
+    }
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const status = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: "127.0.0.1",
+      port: address.port,
+      method: "CONNECT",
+      path: "public.example:443"
+    });
+    request.once("connect", (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode);
+    });
+    request.once("error", reject);
+    request.end();
+  });
+
+  assert.equal(status, 200);
+  assert.deepEqual(connectedAddress, {
+    address: "93.184.216.34",
+    family: 4,
+    port: 443,
+    timeoutMs: 5000
+  });
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("rejects non-CONNECT HTTP requests rather than acting as an open proxy", async () => {
+  const server = createEgressProxyServer({
+    resolver: async () => [{ address: "93.184.216.34", family: 4 }],
+    connector: async () => new PassThrough()
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+
+  const status = await new Promise((resolve, reject) => {
+    http.get({ host: "127.0.0.1", port: address.port, path: "http://public.example/" }, (res) => {
+      res.resume();
+      res.once("end", () => resolve(res.statusCode));
+    }).once("error", reject);
+  });
+
+  assert.equal(status, 405);
+  await new Promise((resolve) => server.close(resolve));
+});
