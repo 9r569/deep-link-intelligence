@@ -57,6 +57,10 @@ A Docker deployment prototype now exists: `backend/Dockerfile` runs the proxy as
 
 This topology has not yet been started or tested on a host, no browser worker exists, and host-level firewall enforcement remains a mandatory deployment gate. Firewall policy must account for the actual Docker firewall backend and bridge-layer forwarding; generic rules must not be applied blindly. The proxy has no worker authentication or quotas and does not support plain HTTP destinations. Remote fetching remains disabled. The selected host-firewall integration is recorded in `docs/adr/ADR-001-host-firewall-engine.md`: retain Docker's stable iptables backend, prefer the iptables-nft frontend where supported, and enforce DLI policy through a separately managed DOCKER-USER chain plus bridge-layer controls. Docker's native nftables backend is not selected while its documentation labels it experimental. No host rules have been installed.
 
+## API abuse controls
+
+The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-process limit of 30 requests per client IP per 60-second window. It uses the direct peer address because Fastify proxy trust is disabled; client-supplied `X-Forwarded-For` is not trusted. The in-memory limiter is a single-process defense only: any multi-replica deployment must also enforce a shared rate limit at a trusted gateway or edge. Capacity exhaustion fails closed with HTTP 503, and rate-limited requests receive HTTP 429 with `Retry-After`. This endpoint still performs local syntax validation only and never fetches the submitted URL.
+
 ## Project status
 
 | Component | Status |
