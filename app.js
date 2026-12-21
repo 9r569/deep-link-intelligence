@@ -160,18 +160,22 @@
       `<div class="provider-row"><span><strong>${escapeHtml(finding.title)}</strong><br><small class="muted">${escapeHtml(finding.detail)}</small></span><b>${escapeHtml(String(finding.severity).toUpperCase())}</b></div>`
     ).join("");
     return `<div class="result-card">
-      <div class="result-title"><strong>DLI static URL scan completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
+      <div class="result-title"><strong>DLI multi-engine analysis completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
       <div class="result-grid">
         <span>Verdict</span><strong>${escapeHtml(verdictLabels[scan.verdict] || "Unknown")}</strong>
         <span>Risk score</span><strong>${escapeHtml(String(scan.riskScore))}/100</strong>
         <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
         <span>Engine</span><span>${escapeHtml(scan.engine)}</span>
-        <span>Analysis mode</span><span>Offline static heuristics</span>
+        <span>Analysis mode</span><span>Offline multi-engine analysis</span>
         <span>Confidence</span><span>Limited</span>
       </div>
+      <h3>Analysis engines</h3>
+      <div class="history-table">${(Array.isArray(scan.analysisEngines) ? scan.analysisEngines : []).map(engine =>
+        `<div class="provider-row"><span><strong>${escapeHtml(engine.name)}</strong><br><small class="muted">v${escapeHtml(engine.version)} · ${escapeHtml(engine.id)}</small></span><b>${escapeHtml(engine.status)} · ${escapeHtml(String(engine.findingCount))} findings</b></div>`
+      ).join("")}</div>
       <h3>Findings</h3>
       <div class="history-table">${findingMarkup}</div>
-      <div class="result-warning"><strong>Important:</strong> This scan analyses URL structure and hostname patterns only. DNS, HTTP, TLS, redirects, reputation, malware and browser checks were not performed. A low score does not mean the website is safe.</div>
+      <div class="result-warning"><strong>Important:</strong> This multi-engine run analyses URL syntax, hostname patterns, brand-domain mismatch, credential-related parameter names, redirect-style parameters and encoded URL delimiters. DNS, HTTP, TLS, reputation feeds, malware and browser inspection are not included in this offline mode. A low score does not prove a website is safe.</div>
     </div>`;
   }
 
@@ -234,7 +238,7 @@
         signal: controller.signal
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || payload.engine !== "DLI_STATIC_HEURISTIC") {
+      if (!response.ok || !["DLI_STATIC_HEURISTIC", "DLI_LIVE_NETWORK"].includes(payload.engine)) {
         throw new Error(payload.error || "DLI scan engine unavailable");
       }
       output.innerHTML = resultMarkup(item, payload);
