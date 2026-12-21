@@ -27,11 +27,13 @@ export interface EgressProxyOptions {
   connectTimeoutMs?: number;
   dnsTimeoutMs?: number;
   tunnelIdleTimeoutMs?: number;
+  maxConcurrentConnects?: number;
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 const DEFAULT_DNS_TIMEOUT_MS = 5_000;
 const DEFAULT_TUNNEL_IDLE_TIMEOUT_MS = 60_000;
+const DEFAULT_MAX_CONCURRENT_CONNECTS = 128;
 const MAX_AUTHORITY_LENGTH = 512;
 
 export function parseConnectAuthority(authority: string): ConnectTargetResult {
@@ -127,6 +129,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   const timeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
   const dnsTimeoutMs = options.dnsTimeoutMs ?? DEFAULT_DNS_TIMEOUT_MS;
   const tunnelIdleTimeoutMs = options.tunnelIdleTimeoutMs ?? DEFAULT_TUNNEL_IDLE_TIMEOUT_MS;
+  const maxConcurrentConnects = options.maxConcurrentConnects ?? DEFAULT_MAX_CONCURRENT_CONNECTS;
 
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
     throw new Error("connectTimeoutMs must be between 100 and 30000.");
@@ -137,7 +140,11 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   if (!Number.isInteger(tunnelIdleTimeoutMs) || tunnelIdleTimeoutMs < 1_000 || tunnelIdleTimeoutMs > 300_000) {
     throw new Error("tunnelIdleTimeoutMs must be between 1000 and 300000.");
   }
+  if (!Number.isInteger(maxConcurrentConnects) || maxConcurrentConnects < 1 || maxConcurrentConnects > 4096) {
+    throw new Error("maxConcurrentConnects must be between 1 and 4096.");
+  }
 
+  let activeConnects = 0;
   const server = createHttpServer((request, response) => {
     response.writeHead(405, {
       "Connection": "close",
@@ -147,6 +154,18 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   });
 
   server.on("connect", (request, client, head) => {
+    if (activeConnects >= maxConcurrentConnects) {
+      sendProxyError(client, 503, "Service Unavailable");
+      return;
+    }
+    activeConnects += 1;
+    let released = false;
+    const releaseSlot = () => {
+      if (released) return;
+      released = true;
+      activeConnects = Math.max(0, activeConnects - 1);
+    };
+    client.once("close", releaseSlot);
     client.pause();
 
     void (async () => {
