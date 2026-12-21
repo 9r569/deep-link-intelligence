@@ -41,9 +41,11 @@ test("mobile drawer has a real overlay and keyboard dismissal", () => {
   assert.match(css, /\.sidebar-overlay\.visible/);
 });
 
-test("frontend never fetches or opens the submitted destination", () => {
+test("frontend submits URLs only to the fixed API and never fetches the destination", () => {
   assert.match(js, /new URL\(String\(raw\)\.trim\(\)\)/);
-  assert.doesNotMatch(js, /\bfetch\s*\(|XMLHttpRequest|window\.open\s*\(/);
+  assert.match(js, /fetch\(API_BASE_URL \+ "\/api\/v1\/urls\/validate"/);
+  assert.doesNotMatch(js, /fetch\(\s*(?:raw|input\.value|parsed)/);
+  assert.doesNotMatch(js, /XMLHttpRequest|window\.open\s*\(/);
 });
 
 test("sticky header and mobile responsive rules are present", () => {

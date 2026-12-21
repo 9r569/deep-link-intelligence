@@ -5,6 +5,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const STORAGE_KEY = "dli.local.history.v2";
   const THEME_KEY = "dli.workspace.theme.v1";
+  const API_BASE_URL = "https://deep-link-intelligence-api.onrender.com";
   const pages = ["overview", "inspect", "history", "intelligence", "settings", "help"];
   const sidebar = $("#sidebar");
   const menuButton = $("#menuButton");
@@ -148,12 +149,37 @@
     </div>`;
   }
 
-  function runForm(input, output) {
+  async function runForm(input, output) {
     try {
       const item = inspect(input.value);
       output.innerHTML = resultMarkup(item);
       updateDashboard();
-      showToast("URL format checked locally. No remote security scan was run.");
+
+      const apiStatus = document.createElement("div");
+      apiStatus.className = "helper-line";
+      apiStatus.textContent = "Sending URL syntax to DLI API. The target website will not be contacted.";
+      output.append(apiStatus);
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(API_BASE_URL + "/api/v1/urls/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: input.value }),
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.valid !== true || payload.inspection !== "NOT_INSPECTED") {
+          throw new Error(payload.error || "API validation unavailable");
+        }
+        apiStatus.textContent = "DLI API validation succeeded. This is URL-format validation only; no DNS, website, reputation or browser inspection was performed.";
+      } catch (error) {
+        clearTimeout(timeout);
+        apiStatus.textContent = "API unavailable. Local URL parsing completed, but server validation was not confirmed. No remote security scan was run.";
+      }
+      showToast("URL format checked. No remote security scan was run.");
     } catch (error) {
       output.innerHTML = `<div class="result-warning">${escapeHtml(error.message)}</div>`;
     }
