@@ -24,3 +24,8 @@ jobs:
         run: npm install
       - name: Build backend and run all tests
         run: npm test
+
+      - name: Validate isolated egress Compose configuration
+        run: docker compose -f compose.egress.yml config --quiet
+      - name: Build hardened egress proxy image
+        run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
