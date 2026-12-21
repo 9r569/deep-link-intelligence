@@ -214,3 +214,45 @@ separate host-level acceptance tests.
 Until those tests pass, this is a **deployment topology prototype**, not a
 verified network isolation control. Do not enable remote fetching or create the
 browser worker yet.
+
+
+## Disposable Linux host bridge-firewall acceptance
+
+GitHub Actions now runs a separate job in
+`.github/workflows/host-firewall-acceptance.yml` on an ephemeral Ubuntu
+Docker host. It builds the proxy image, creates a temporary bridge and three
+containers (assigned proxy, worker, and an unrelated peer), then installs a
+short-lived nftables **bridge-family** forwarding rule in a uniquely named
+DLI-owned test table. The test proves:
+
+- the worker can connect to its assigned proxy listener;
+- the worker cannot connect to an unrelated container on the same bridge;
+- the test bridge has IPv6 disabled;
+- the temporary containers, Docker network and nftables table are removed
+  after the test.
+
+The script `deploy/network-tests/host-bridge-firewall-acceptance.sh` refuses
+to run unless `DLI_ALLOW_HOST_FIREWALL_TEST=1` is explicitly set. It changes
+only a uniquely named nftables table and temporary Docker resources on the
+host where it runs. The workflow uses a disposable GitHub-hosted runner, not
+the user's Windows computer or a production server.
+
+This closes the automated same-bridge peer-isolation acceptance gap for the
+tested Linux runner/kernel combination. It does **not** install a production
+firewall policy, prove persistence across a Docker daemon restart, validate
+all distributions or cloud network paths, or prove proxy egress filtering
+against every special-use destination. The production host must still run
+`inspect-host.sh` and `audit-host-prerequisites.sh`, then pass a deployment-
+specific acceptance run before remote fetching is enabled.
+
+### Remaining host-dependent production gates
+
+- Run host discovery and prerequisite audit on the actual deployment host.
+- Review real Docker bridge names, route tables, VPN/VPC ranges, firewall
+  ownership and IPv6 configuration.
+- Generate and review a host-specific default-deny policy and rollback plan.
+- Verify the policy after Docker daemon restart and network recreation.
+- Verify proxy egress restrictions for public TCP/443, DNS to an explicitly
+  approved resolver, private/special-use ranges, metadata addresses, and
+  alternate routes from the actual proxy network.
+- Verify no disruption to unrelated workloads and management access.
