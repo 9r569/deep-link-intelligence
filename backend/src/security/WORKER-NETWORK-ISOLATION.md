@@ -165,6 +165,20 @@ Docker's inter-container communication controls, not just add inet forward
 rules. It must also avoid conflicting with Docker-managed chains. This is why
 host discovery and isolated-host acceptance testing are mandatory.
 
+## Automated internal-network smoke test
+
+CI runs `deploy/network-tests/worker-internal-smoke.sh` after building the proxy
+image. It creates a temporary Docker bridge marked `internal: true`, attaches
+the proxy and a worker-like test container, verifies the worker can reach the
+proxy listener, and verifies direct TCP connections to public IPv4 and IPv6
+targets fail. The script removes its temporary container and network on exit.
+
+This is a useful regression test for the Docker internal-network property. It
+does **not** prove host firewall rules, DNS-query leakage prevention, UDP/QUIC
+blocking, bridge-peer isolation, metadata filtering from the proxy's egress
+network, or behavior after a real host's Docker daemon restart. Those remain
+separate host-level acceptance tests.
+
 ## Acceptance tests still outstanding
 
 - Validate Compose interpolation, IPAM subnets and static addresses.
