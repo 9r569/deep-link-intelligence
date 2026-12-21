@@ -71,7 +71,9 @@ function probe(url: URL, addresses: ResolvedAddress[], signal: AbortSignal): Pro
         "Connection": "close"
       }
     };
-    const request = secure ? httpsRequest(options) : httpRequest(options);
+    const request = secure
+      ? httpsRequest({ ...options, rejectUnauthorized: false })
+      : httpRequest(options);
     let settled = false;
     const finish = (error?: Error, value?: ProbeResult) => {
       if (settled) return;
@@ -204,6 +206,14 @@ export async function scanUrlLive(input: unknown, signal?: AbortSignal): Promise
       result.network.contentType = response.contentType;
       result.network.responseBytesObserved += response.bytesObserved;
       result.network.tls = response.tls;
+      if (secure && response.tls && !response.tls.authorized) {
+        result.findings.push({
+          code: "TLS_CERTIFICATE_NOT_TRUSTED", severity: "high",
+          title: "TLS certificate could not be trusted",
+          detail: "The TLS handshake completed, but the certificate chain or hostname validation failed.",
+          points: 35
+        });
+      }
 
       if (response.statusCode >= 300 && response.statusCode < 400 && response.location) {
         if (redirects >= MAX_REDIRECTS) {
