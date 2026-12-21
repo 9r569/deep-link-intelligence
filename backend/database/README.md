@@ -1,30 +1,31 @@
-# Database architecture
+# PostgreSQL database layer
 
-## Initial decision
+## Connection
 
-PostgreSQL is the system of record. SQL migrations are the source of truth for schema changes. The initial schema deliberately avoids user accounts because the current product requirements do not require authentication.
+Set `DATABASE_URL` in the backend runtime environment. Never commit real credentials.
+Optional `DATABASE_SSL=true` enables TLS with certificate verification. Do not disable certificate verification in production.
 
-## Data model
+Pool limits and timeouts are deliberately conservative. The API does not create or migrate schema during startup.
 
-- `scans`: scan lifecycle, redacted submitted URL, hostname, verdict, timestamps and retention expiry.
-- `scan_evidence`: minimized, typed evidence linked to a scan.
-- `threat_indicators`: sourced indicators with confidence and expiry.
+## Migrations
 
-## Data minimization and privacy
+Run `npm run db:migrate` as a separate deployment step after reviewing the migration.
+The runner:
+- acquires a PostgreSQL advisory lock to prevent concurrent migration runs;
+- applies ordered migrations transactionally;
+- records SHA-256 checksums in `schema_migrations`;
+- refuses to silently accept edits to already-applied migrations.
 
-- Do not persist raw query strings or URL fragments. The API must redact them before insertion.
-- Never persist passwords, OTPs, cookies, authorization headers, session tokens, form values or raw page HTML.
-- `details` must contain structured, bounded evidence only; validate allowed keys and size before writing.
-- Reports are assembled from scan metadata and evidence; they do not contain captured secrets.
-- Expired records are removed by a controlled scheduled cleanup job. Retention is not enforced by an unreviewed trigger.
+Use a deployment database role with reviewed DDL permissions. The application runtime role should have only the DML permissions it needs.
 
-## Migration policy
+## Initial data model
 
-- Apply migrations in order using a deployment identity with only the required DDL permissions.
-- Record applied migration identifiers in a future migration ledger before enabling automated production migrations.
-- Test migrations against a disposable PostgreSQL database before production.
-- Never run schema migrations automatically during API startup.
+- `scans`: minimized scan lifecycle metadata and redacted URL components.
+- `scan_evidence`: bounded, structured evidence linked to scans.
+- `threat_indicators`: sourced threat indicators and confidence metadata.
 
-## Not yet connected
+Never store credentials, OTPs, cookies, authorization headers, session tokens, form values, raw HTML, or unredacted query strings/fragments.
 
-This migration is a repository artifact only. No Neon project or production database has been provisioned or connected.
+## Current limitations
+
+The migration runner and pool are implemented as code, but no production database has been provisioned, configured, migrated, or integration-tested yet.
