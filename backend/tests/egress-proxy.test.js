@@ -199,8 +199,13 @@ test("caps concurrent CONNECT work and rejects excess requests", async () => {
     host: "127.0.0.1", port: address.port, method: "CONNECT", path: "first.example:443"
   });
   first.on("error", () => {});
+  const firstSocketClosed = new Promise((resolve) => {
+    first.once("socket", (socket) => socket.once("close", resolve));
+  });
   first.end();
   await resolverStarted;
+  first.destroy();
+  await firstSocketClosed;
 
   const secondStatus = await new Promise((resolve, reject) => {
     const second = http.request({
@@ -215,7 +220,6 @@ test("caps concurrent CONNECT work and rejects excess requests", async () => {
   });
 
   assert.equal(secondStatus, 503);
-  first.destroy();
   await new Promise((resolve) => server.close(resolve));
 });
 
