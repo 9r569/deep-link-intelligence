@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
+import { scanUrl } from "./security/url-scan-engine";
 
 const SERVICE_NAME = "deep-link-intelligence";
 const API_VERSION = "v1";
@@ -108,7 +109,8 @@ export function buildApp(): FastifyInstance {
     status: "ok",
     service: SERVICE_NAME,
     apiVersion: API_VERSION,
-    scanEngine: "NOT_CONFIGURED",
+    scanEngine: "CONFIGURED",
+    scanMode: "STATIC_ONLY",
     database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
     remoteFetching: false
   }));
@@ -138,6 +140,18 @@ export function buildApp(): FastifyInstance {
       });
     }
   });
+
+  // Offline heuristic scan. It never makes outbound requests to the submitted host.
+  app.post<{ Body: { url: string } }>("/api/v1/urls/scan", {
+    schema: {
+      body: {
+        type: "object",
+        additionalProperties: false,
+        required: ["url"],
+        properties: { url: { type: "string", minLength: 1, maxLength: 2048 } }
+      }
+    }
+  }, async (request) => scanUrl(request.body.url));
 
   // Preliminary validation only: this route never resolves DNS or contacts
   // the supplied destination. A valid result is not a safety verdict.
