@@ -94,6 +94,24 @@ The project has recorded ADR-001 at `docs/adr/ADR-001-host-firewall-engine.md`.
 - Apply equivalent IPv4/IPv6 controls. If IPv6 is not deliberately supported and tested, disable it for these DLI networks and verify there is no IPv6 path.
 - Do not install rules until host discovery, a deployment-specific ruleset, a rollback plan and isolated-host tests are complete.
 
+## Read-only host discovery
+
+Before generating or applying any host firewall policy, run the diagnostic script
+from the repository root on the actual Linux Docker host:
+
+```sh
+bash deploy/firewall/inspect-host.sh
+```
+
+The script reports Docker version/backend hints, iptables and nftables frontend
+versions, Docker networks, bridge interfaces, routes, bridge-netfilter sysctls
+and firewall-manager state. It is read-only: it does not install packages,
+change sysctls, modify firewall rules, restart Docker or start containers.
+
+Review the output for internal addresses, interface names, VPN routes and
+infrastructure details before sharing it. The output is required to produce a
+host-specific ruleset and rollback plan; do not guess these values.
+
 ## Host firewall gate — still required
 
 Do not apply a generic firewall script to a production host. The exact policy
