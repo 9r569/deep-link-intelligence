@@ -31,6 +31,7 @@ The API preserves the legacy \`engine: DLI_STATIC_HEURISTIC\` identifier for com
 - Submitted URL paths and query values remain redacted in the result.
 - An invalid URL skips all detectors.
 - Detector output is deduplicated by stable finding code before risk scoring.
+- When the stronger brand-domain-boundary detector fires, the broader legacy brand-token finding is suppressed so the same brand evidence is not scored twice; per-engine finding counts reflect that suppression.
 - A low risk score is not a safety certification.
 - Brand-domain matching is heuristic and can produce false positives or miss novel impersonation domains.
 - Reputation, malware, TLS, DNS, HTTP and browser inspection remain separate capabilities and are not represented as completed by this ADR.
