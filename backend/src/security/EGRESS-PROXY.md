@@ -28,7 +28,7 @@ remains disabled.
 - Keeps TLS end-to-end between the browser and destination. The proxy does not
   terminate TLS, inspect credentials, or rewrite application traffic.
 - Rejects ordinary HTTP proxy requests with 405; it is not an open forward proxy.
-- Bounds concurrent CONNECT requests to 64 by default; excess requests receive 503. The limit is configurable from 1 to 4096 and each slot is released when its client socket closes.
+- Bounds concurrent CONNECT requests to 64 by default; excess requests receive 503. The limit is configurable from 1 to 4096. A slot remains occupied until both the client socket closes and its pending DNS/connection work settles.\n- Caps bidirectional tunnel traffic at 20 MiB per CONNECT by default; exceeding the budget destroys both tunnel sockets. The limit is configurable from 1 KiB to 1 GiB.
 
 Because it is a blind TLS tunnel, destination certificate validation and SNI
 remain the browser's responsibility. A CONNECT tunnel does not make page content
@@ -62,7 +62,7 @@ trusted and does not replace browser isolation.
   is rejected. Do not silently bypass the proxy for HTTP URLs.
 - There is no authentication protocol in this component. Isolation and network
   policy must restrict access to the worker only before deployment.
-- A process-wide concurrency cap exists, but there is no worker identity, per-worker\n  quota, byte accounting or distributed rate limiting.
+- Process-wide CONNECT concurrency and per-tunnel byte limits exist, but there is\n  no worker identity, aggregate per-worker quota or distributed rate limiting.
 - The proxy has not been deployed in a container or network namespace.
 - The integration tests use injected DNS answers and a fake upstream stream;
   they do not contact external destinations.
@@ -72,7 +72,7 @@ trusted and does not replace browser isolation.
 
 - Every CONNECT authority is parsed strictly and only TCP/443 is permitted.
 - The full DNS answer set is validated; any unsafe answer fails closed.
-- The actual TCP connect receives a validated literal IP and never the hostname.\n- Concurrent CONNECT work is bounded and excess requests are rejected without\n  invoking DNS or the connector.
+- The actual TCP connect receives a validated literal IP and never the hostname.\n- Concurrent CONNECT work is bounded and excess requests are rejected without\n  invoking DNS or the connector.\n- A tunnel exceeding its bidirectional byte budget has both sockets destroyed.
 - No retries reuse a stale DNS answer set.
 - A rejected DNS set never invokes the connector.
 - CONNECT is a blind TLS tunnel; TLS is not intercepted.
