@@ -186,3 +186,40 @@
 .startup-continue{background:transparent;color:#d9effb}
 .startup-actions button:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.startup-progress span{animation:none!important}}
+
+
+/* Clickable explanations for system capabilities and analysis-engine statuses. */
+.status-detail-trigger{
+  width:100%;display:flex;align-items:center;gap:9px;padding:0;border:0;background:transparent;
+  color:inherit;text-align:left;font:inherit;cursor:pointer;border-radius:7px;
+}
+.status-detail-trigger>span:nth-child(2){flex:1}
+.status-detail-trigger b{margin-left:auto}
+.status-open-hint{font-size:9px;font-weight:700;color:#168fc1;white-space:nowrap;opacity:.9}
+.status-detail-trigger:hover,.engine-detail-trigger:hover{background:rgba(56,189,248,.08)}
+.status-detail-trigger:focus-visible,.engine-detail-trigger:focus-visible{outline:2px solid #38bdf8;outline-offset:3px}
+.engine-detail-trigger{width:100%;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer;border-radius:7px}
+.engine-detail-trigger>span:first-child{flex:1;min-width:0}
+.engine-detail-trigger b{white-space:nowrap}
+.status-details-dialog{
+  width:min(92vw,520px);max-width:520px;border:1px solid var(--line);border-radius:14px;
+  padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.32);
+}
+.status-details-dialog::backdrop{background:rgba(5,14,22,.68);backdrop-filter:blur(3px)}
+.status-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.status-dialog-head .eyebrow{margin:0 0 7px}
+.status-dialog-head h2{font-size:19px;line-height:1.35;margin:0}
+.status-dialog-close{width:34px;height:34px;flex:none;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font-size:23px;cursor:pointer}
+.status-dialog-state{display:inline-flex;margin-top:18px;padding:6px 10px;border-radius:20px;background:#fff2d8;color:#956514;font-size:10px;font-weight:800}
+.status-dialog-state.is-available{background:#e7f6ef;color:#24764d}
+.status-dialog-message{font-size:13px;line-height:1.8;color:var(--ink);margin:17px 0 0}
+.status-dialog-meta{font-size:11px;line-height:1.7;color:var(--muted);overflow-wrap:anywhere;margin:13px 0 0}
+.status-dialog-actions{display:flex;justify-content:flex-end;margin-top:22px}
+.dark-theme .status-dialog-state{background:#3a301d;color:#f2d69e}
+.dark-theme .status-dialog-state.is-available{background:#193a30;color:#9ce0bd}
+@media(max-width:520px){
+  .status-details-dialog{padding:18px}
+  .engine-detail-trigger{align-items:flex-start;flex-wrap:wrap}
+  .engine-detail-trigger b{margin-left:26px}
+  .engine-detail-trigger .status-open-hint{margin-left:auto}
+}
