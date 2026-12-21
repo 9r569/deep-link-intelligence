@@ -213,8 +213,10 @@ test("rejects unsafe proxy timeout configuration", () => {
 
 test("client disconnect cancels pending DNS and releases CONNECT capacity", { timeout: 10_000 }, async () => {
   let markResolverStarted;
+  let markResolverCancelled;
   let resolverCancelled = false;
   const resolverStarted = new Promise((resolve) => { markResolverStarted = resolve; });
+  const resolverCancelledPromise = new Promise((resolve) => { markResolverCancelled = resolve; });
   const server = createEgressProxyServer({
     maxConcurrentConnects: 1,
     dnsTimeoutMs: 5_000,
@@ -224,6 +226,7 @@ test("client disconnect cancels pending DNS and releases CONNECT capacity", { ti
         return new Promise((_resolve, reject) => {
           signal.addEventListener("abort", () => {
             resolverCancelled = true;
+            markResolverCancelled();
             reject(new Error("client disconnected"));
           }, { once: true });
         });
@@ -248,7 +251,7 @@ test("client disconnect cancels pending DNS and releases CONNECT capacity", { ti
     await withTimeout(resolverStarted, 2_000, "First DNS resolver did not start.");
     first.destroy();
     await withTimeout(firstSocketClosed, 2_000, "First client socket did not close.");
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await withTimeout(resolverCancelledPromise, 2_000, "Server did not cancel DNS after client disconnect.");
 
     assert.equal(resolverCancelled, true);
 
