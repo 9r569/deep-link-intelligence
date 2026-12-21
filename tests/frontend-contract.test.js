@@ -1,0 +1,52 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+const js = fs.readFileSync(path.join(root, "app.js"), "utf8");
+
+test("all six workspace pages exist and have matching navigation targets", () => {
+  const pages = ["overview", "inspect", "history", "intelligence", "settings", "help"];
+  for (const page of pages) {
+    assert.match(html, new RegExp('id="page-' + page + '"'));
+    assert.match(html, new RegExp('data-page="' + page + '"'));
+  }
+  for (const match of html.matchAll(/data-go="([^"]+)"/g)) {
+    assert.ok(pages.includes(match[1]), "unknown data-go route: " + match[1]);
+  }
+});
+
+test("all app.js static ID selectors resolve to an HTML element", () => {
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+  for (const match of js.matchAll(/\$\("#([A-Za-z][\w-]*)"/g)) {
+    assert.ok(ids.has(match[1]), "missing HTML id #" + match[1]);
+  }
+});
+
+test("navigation supports browser back and forward without replacing history", () => {
+  assert.match(js, /history\.pushState\(/);
+  assert.match(js, /addEventListener\("popstate"/);
+  assert.doesNotMatch(js, /history\.replaceState\(/);
+});
+
+test("mobile drawer has a real overlay and keyboard dismissal", () => {
+  assert.match(html, /id="sidebarOverlay"/);
+  assert.match(js, /overlay\.addEventListener\("click"/);
+  assert.match(js, /event\.key === "Escape"/);
+  assert.match(js, /aria-expanded/);
+  assert.match(css, /\.sidebar-overlay\.visible/);
+});
+
+test("frontend never fetches or opens the submitted destination", () => {
+  assert.match(js, /new URL\(String\(raw\)\.trim\(\)\)/);
+  assert.doesNotMatch(js, /\bfetch\s*\(|XMLHttpRequest|window\.open\s*\(/);
+});
+
+test("sticky header and mobile responsive rules are present", () => {
+  assert.match(css, /\.topbar\s*\{[^}]*position:\s*sticky/s);
+  assert.match(css, /@media\s*\(max-width:\s*720px\)/);
+});
