@@ -361,15 +361,81 @@
   updateDashboard();
   navigate(location.hash.slice(1) || "overview");
 
-  // Brief branded startup reveal; reduced-motion users skip the animation.
+  // Keep the branded startup screen visible until the same-origin API responds.
+  // /api/health checks process liveness only; database readiness is not required
+  // to open the workspace.
   const startupScreen = $("#startupScreen");
   if (startupScreen) {
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const revealDelay = prefersReducedMotion ? 0 : 1450;
-    window.setTimeout(() => {
-      startupScreen.classList.add("startup-screen-hidden");
-      document.body.classList.add("app-ready");
-      window.setTimeout(() => startupScreen.remove(), prefersReducedMotion ? 0 : 420);
-    }, revealDelay);
+    const startupStatus = $("#startupStatus");
+    const startupDetail = $("#startupDetail");
+    const startupActions = $("#startupActions");
+    const startupRetry = $("#startupRetry");
+    const startupContinue = $("#startupContinue");
+    const startedAt = Date.now();
+    let startupFinished = false;
+
+    function revealWorkspace(mode) {
+      if (startupFinished) return;
+      startupFinished = true;
+      if (startupStatus) {
+        startupStatus.textContent = mode === "online" ? "DLI services connected" : "Opening limited workspace";
+      }
+      if (startupDetail) {
+        startupDetail.textContent = mode === "online"
+          ? "Connection established. Preparing your workspace..."
+          : "The API is still unavailable. You can use local workspace features and retry later.";
+      }
+      const finish = () => {
+        startupScreen.classList.add("startup-screen-hidden");
+        document.body.classList.add("app-ready");
+        window.setTimeout(() => startupScreen.remove(), 420);
+      };
+      window.setTimeout(finish, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
+    }
+
+    if (startupRetry) {
+      startupRetry.addEventListener("click", () => window.location.reload());
+    }
+    if (startupContinue) {
+      startupContinue.addEventListener("click", () => revealWorkspace("limited"));
+    }
+
+    async function waitForApi() {
+      while (!startupFinished) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 7000);
+        try {
+          const response = await fetch("/api/health", {
+            method: "GET",
+            cache: "no-store",
+            headers: { "Accept": "application/json" },
+            signal: controller.signal
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (response.ok && payload.status === "ok") {
+            revealWorkspace("online");
+            return;
+          }
+          throw new Error("API health check returned an unavailable status.");
+        } catch {
+          if (startupFinished) return;
+          const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+          if (startupStatus) startupStatus.textContent = "Waking up DLI services...";
+          if (startupDetail) {
+            startupDetail.textContent = elapsedSeconds < 20
+              ? "Establishing a secure connection to the DLI API."
+              : "The server is taking longer than usual to respond. The connection will keep retrying.";
+          }
+          if (elapsedSeconds >= 30 && startupActions) startupActions.hidden = false;
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
+        if (!startupFinished) {
+          await new Promise(resolve => window.setTimeout(resolve, 2500));
+        }
+      }
+    }
+
+    waitForApi();
   }
 })();
