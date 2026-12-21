@@ -2,7 +2,7 @@ import { domainToASCII } from "node:url";
 import { isIP } from "node:net";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { connect as netConnect, type Socket } from "node:net";
-import { Duplex } from "node:stream";
+import type { Duplex } from "node:stream";
 import { resolvePublicHost, type DnsResolver, type ResolvedAddress } from "./dns-validation";
 
 export interface ConnectTarget {
