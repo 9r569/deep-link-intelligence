@@ -15,7 +15,7 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Main sidebar">
-      <a class="brand" href="#overview" aria-label="Deep Link Intelligence home">
+      <a class="brand" href="#overview" data-go="overview" aria-label="Deep Link Intelligence home">
         <span class="brand-mark">D<span>LI</span></span>
         <span class="brand-copy"><strong>Deep Link</strong><small>INTELLIGENCE</small></span>
       </a>
@@ -56,7 +56,7 @@
           <article class="panel quick-panel"><div class="panel-heading"><div><h2>Start an inspection</h2><p>Paste the complete URL you want to review.</p></div><span class="step-number">01</span></div><form id="quickForm" class="url-form"><label for="quickUrl">URL to inspect</label><div class="url-input-wrap"><span>↗</span><input id="quickUrl" type="url" placeholder="https://example.com/path" autocomplete="url" required><button class="primary-button" type="submit">Review URL</button></div></form><div class="helper-line"><span>ⓘ</span> The URL is checked locally in your browser only.</div></article>
           <article class="panel status-panel"><div class="panel-heading"><div><h2>System status</h2><p>Current capabilities</p></div><span class="status-pill warning">Local mode</span></div><ul class="status-list"><li><span class="status-check">✓</span><span>URL syntax validation</span><b>Available</b></li><li><span class="status-pending">–</span><span>DNS & domain intelligence</span><b>Unavailable</b></li><li><span class="status-pending">–</span><span>Redirect & TLS inspection</span><b>Unavailable</b></li><li><span class="status-pending">–</span><span>Isolated browser analysis</span><b>Unavailable</b></li></ul></article>
         </div>
-        <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent inspections</h2><p>Your local browser history</p></div><a href="#history" class="text-link">View history →</a></div><div id="recentList" class="empty-state">No inspections yet. Start by reviewing a URL above.</div></article>
+        <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent inspections</h2><p>Your local browser history</p></div><a href="#history" class="text-link" data-go="history">View history →</a></div><div id="recentList" class="empty-state">No inspections yet. Start by reviewing a URL above.</div></article>
       </section>
 
       <section class="page" id="page-inspect">
