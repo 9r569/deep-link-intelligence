@@ -136,3 +136,43 @@ test("rejects non-CONNECT HTTP requests rather than acting as an open proxy", as
   assert.equal(status, 405);
   await new Promise((resolve) => server.close(resolve));
 });
+
+
+test("bounds DNS resolution time and fails closed without opening an upstream socket", async () => {
+  let connectorCalled = false;
+  const server = createEgressProxyServer({
+    dnsTimeoutMs: 100,
+    resolver: async () => new Promise(() => {}),
+    connector: async () => {
+      connectorCalled = true;
+      return new PassThrough();
+    }
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const result = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: "127.0.0.1",
+      port: address.port,
+      method: "CONNECT",
+      path: "slow-dns.example:443"
+    });
+    request.once("connect", (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode);
+    });
+    request.once("error", reject);
+    request.end();
+  });
+
+  assert.equal(result, 502);
+  assert.equal(connectorCalled, false);
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("rejects unsafe proxy timeout configuration", () => {
+  assert.throws(() => createEgressProxyServer({ dnsTimeoutMs: 10 }));
+  assert.throws(() => createEgressProxyServer({ tunnelIdleTimeoutMs: 500 }));
+  assert.throws(() => createEgressProxyServer({ connectTimeoutMs: 60_000 }));
+});
