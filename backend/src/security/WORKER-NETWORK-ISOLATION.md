@@ -168,9 +168,10 @@ host discovery and isolated-host acceptance testing are mandatory.
 ## Automated internal-network smoke test
 
 CI runs `deploy/network-tests/worker-internal-smoke.sh` after building the proxy
-image. It creates a temporary Docker bridge marked `internal: true`, attaches
-the proxy and a worker-like test container, verifies the worker can reach the
-proxy listener, and checks direct TCP access to public IPv4/IPv6, external DNS,
+image. It creates two temporary Docker bridges marked `internal: true`, each with its
+own proxy, then attaches a worker-like test container to one bridge. It verifies
+the worker can reach its own proxy but cannot reach the other job's proxy. It
+also checks direct TCP access to public IPv4/IPv6, external DNS,
 cloud metadata and private IPv4 targets. It also disables the worker's resolver
 and tests that hostname resolution and direct UDP DNS/UDP 443 receive no reply. The script removes its temporary container and network on exit.
 
@@ -188,7 +189,7 @@ separate host-level acceptance tests.
   public IPv6, DNS resolvers, private networks, metadata endpoints or arbitrary
   TCP/UDP ports directly.
 - Prove the worker can reach the job's proxy listener and only that listener.
-- Prove separate jobs receive separate internal bridges and cannot connect to one another.
+- Prove separate jobs receive separate internal bridges and cannot connect to each other's proxy endpoints.
 - Prove worker DNS is disabled and all hostname resolution occurs in the proxy's validated resolver.
 - Prove the proxy cannot reach private, link-local, loopback or metadata targets,
   even if application-level checks are bypassed.
