@@ -150,12 +150,15 @@
       dialog.className = "status-details-dialog";
       dialog.innerHTML = '<div class="status-dialog-head"><div><p class="eyebrow">STATUS EXPLANATION</p><h2 id="statusDialogTitle"></h2></div><button type="button" class="status-dialog-close" aria-label="Close details">×</button></div><span id="statusDialogState" class="status-dialog-state"></span><p id="statusDialogMessage" class="status-dialog-message"></p><p id="statusDialogMeta" class="status-dialog-meta"></p><div class="status-dialog-actions"><button type="button" class="primary-button status-dialog-dismiss">Close</button></div>';
       document.body.appendChild(dialog);
+    }
+    if (dialog.dataset.eventsBound !== "true") {
       dialog.querySelectorAll(".status-dialog-close,.status-dialog-dismiss").forEach(button =>
         button.addEventListener("click", () => dialog.close())
       );
       dialog.addEventListener("click", event => {
         if (event.target === dialog) dialog.close();
       });
+      dialog.dataset.eventsBound = "true";
     }
     $("#statusDialogTitle", dialog).textContent = title;
     $("#statusDialogState", dialog).textContent = state;
