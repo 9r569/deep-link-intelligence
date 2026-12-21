@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { databaseConfigured, pool } from "./database/pool";
+import { validateSubmittedUrl } from "./security/url-validation";
 
 const SERVICE_NAME = "deep-link-intelligence";
 const API_VERSION = "v1";
@@ -19,8 +20,7 @@ export function buildApp(): FastifyInstance {
     },
     bodyLimit: 64 * 1024,
     requestTimeout: 15_000,
-    trustProxy: false,
-    disableRequestLogging: false
+    trustProxy: false
   });
 
   app.addHook("onSend", async (_request, reply, payload) => {
@@ -68,6 +68,44 @@ export function buildApp(): FastifyInstance {
         dependencies: { database: "unavailable" }
       });
     }
+  });
+
+  // Preliminary validation only: this route never resolves DNS or contacts
+  // the supplied destination. A valid result is not a safety verdict.
+  app.post<{ Body: { url: string } }>("/api/v1/urls/validate", {
+    schema: {
+      body: {
+        type: "object",
+        additionalProperties: false,
+        required: ["url"],
+        properties: {
+          url: { type: "string", minLength: 1, maxLength: 2048 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const result = validateSubmittedUrl(request.body.url);
+    if (!result.ok) {
+      return reply.code(422).send({
+        valid: false,
+        error: result.code,
+        inspection: "NOT_INSPECTED"
+      });
+    }
+
+    return {
+      valid: true,
+      inspection: "NOT_INSPECTED",
+      destination: {
+        scheme: result.scheme,
+        hostname: result.hostname,
+        port: result.port,
+        redactedUrl: result.redactedUrl,
+        hasQuery: result.hasQuery,
+        hasFragment: result.hasFragment,
+        hostIsIpLiteral: result.hostIsIpLiteral
+      }
+    };
   });
 
   app.setNotFoundHandler(async (_request, reply) => {
