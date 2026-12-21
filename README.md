@@ -6,7 +6,9 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 - Responsive dashboard with Overview, Inspect a link, Scan history, Threat intelligence, Settings and Help.
 - Server-side URL syntax validation through the deployed Fastify API.
-- Offline static URL heuristic scanning through `POST /api/v1/urls/scan`, including explainable findings and a bounded risk score.\n- Curated official brand-domain matching that avoids treating `www.facebook.com` as suspicious solely because its hostname contains the Facebook brand term.\n- Unverified brand-term findings include explicit hostname evidence; the curated registry is a starter list, not an authoritative or exhaustive source.
+- Offline static URL heuristic scanning through `POST /api/v1/urls/scan`, including explainable findings and a bounded risk score.
+- Curated official brand-domain matching that avoids treating `www.facebook.com` as suspicious solely because its hostname contains the Facebook brand term.
+- Unverified brand-term findings include explicit hostname evidence; the curated registry is a starter list, not an authoritative or exhaustive source.
 - Local-only demonstration history stored in the current browser.
 - No navigation to, fetching of, rendering of, or execution from the submitted target URL.
 - Static scan results explicitly identify checks that were not performed; query values and URL paths are not returned or stored by the scan engine.
@@ -72,7 +74,8 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Browser-local history | Added |
 | Fastify + TypeScript API | Deployed on Render; health endpoint verified |
 | URL syntax validation | Implemented and tested |
-| Offline static URL heuristic engine v2 | Implemented on feature branch; CI verification pending |\n| Curated official brand-domain classification | Implemented on feature branch; regression tests added; CI verification pending |
+| Offline static URL heuristic engine v2 | Implemented on feature branch; CI verification pending |
+| Curated official brand-domain classification | Implemented on feature branch; regression tests added; CI verification pending |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
