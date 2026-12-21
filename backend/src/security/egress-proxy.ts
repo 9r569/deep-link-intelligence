@@ -25,9 +25,13 @@ export interface EgressProxyOptions {
   resolver?: DnsResolver;
   connector?: PinnedConnector;
   connectTimeoutMs?: number;
+  dnsTimeoutMs?: number;
+  tunnelIdleTimeoutMs?: number;
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
+const DEFAULT_DNS_TIMEOUT_MS = 5_000;
+const DEFAULT_TUNNEL_IDLE_TIMEOUT_MS = 60_000;
 const MAX_AUTHORITY_LENGTH = 512;
 
 export function parseConnectAuthority(authority: string): ConnectTargetResult {
@@ -121,9 +125,17 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   const resolver = options.resolver;
   const connector = options.connector ?? defaultPinnedConnector;
   const timeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
+  const dnsTimeoutMs = options.dnsTimeoutMs ?? DEFAULT_DNS_TIMEOUT_MS;
+  const tunnelIdleTimeoutMs = options.tunnelIdleTimeoutMs ?? DEFAULT_TUNNEL_IDLE_TIMEOUT_MS;
 
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
     throw new Error("connectTimeoutMs must be between 100 and 30000.");
+  }
+  if (!Number.isInteger(dnsTimeoutMs) || dnsTimeoutMs < 100 || dnsTimeoutMs > 15_000) {
+    throw new Error("dnsTimeoutMs must be between 100 and 15000.");
+  }
+  if (!Number.isInteger(tunnelIdleTimeoutMs) || tunnelIdleTimeoutMs < 1_000 || tunnelIdleTimeoutMs > 300_000) {
+    throw new Error("tunnelIdleTimeoutMs must be between 1000 and 300000.");
   }
 
   const server = createHttpServer((request, response) => {
@@ -145,7 +157,21 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         return;
       }
 
-      const resolution = await resolvePublicHost(parsed.target.hostname, resolver);
+      let dnsTimer: ReturnType<typeof setTimeout> | undefined;
+      let resolution;
+      try {
+        resolution = await Promise.race([
+          resolvePublicHost(parsed.target.hostname, resolver),
+          new Promise<never>((_, reject) => {
+            dnsTimer = setTimeout(() => reject(new Error("DNS resolution timed out.")), dnsTimeoutMs);
+          })
+        ]);
+      } catch {
+        sendProxyError(client, 502, "Bad Gateway");
+        return;
+      } finally {
+        if (dnsTimer) clearTimeout(dnsTimer);
+      }
       if (!resolution.ok) {
         sendProxyError(client, 403, "Forbidden");
         return;
