@@ -1,6 +1,6 @@
 # DLI Cloudflare Inspector (free-tier prototype)
 
-This Worker is a separately deployable outbound HTTP inspection component. It is not yet connected to the public Render API and must not be advertised as the production DLI scan engine until the integration and security tests are complete.
+This Worker serves the DLI frontend as static assets, proxies a strict allowlist of `/api/*` routes to the fixed Render API origin, and exposes a separately authenticated bounded outbound HTTP inspection endpoint. The API proxy does not itself enable online inspection: `/api/v1/urls/scan` remains the Render static heuristic endpoint until a separately reviewed integration calls `/v1/inspect`.
 
 ## Free plan constraints
 
@@ -50,3 +50,4 @@ The worker:
 ## Local checks
 
 The repository root test suite does not yet include a Cloudflare deployment test. Before enabling production integration, add worker unit tests for auth, malformed input, redirect-to-private targets, redirect loops/limits, oversized responses, timeout, HTTP errors and Cloudflare edge-blocked destinations. A deployed staging test is mandatory because local mocks cannot prove Cloudflare's network enforcement.
+\n\n## Verification checklist\n\nAfter deployment, verify `GET /health`, `GET /api/health`, `GET /api/ready`, then submit a URL through the UI. A successful `/api/health` response should report `scanMode: STATIC_ONLY` for now. That confirms the API proxy works, not that online inspection is integrated. Test `/v1/inspect` only after configuring the Worker secret. Do not report an online verdict until API-side authentication, quotas, abuse controls and SSRF acceptance tests have passed.\n
