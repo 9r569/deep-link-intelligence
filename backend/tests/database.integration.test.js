@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { Client } = require("pg");
 const { randomBytes } = require("node:crypto");
+const { buildApp } = require("../dist/app");
+const { pool } = require("../dist/database/pool");
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
