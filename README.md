@@ -5,7 +5,7 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 ## Current capabilities
 
 - Responsive dashboard with Overview, Inspect a link, Scan history, Threat intelligence, Settings and Help.
-- Local URL parsing for HTTP and HTTPS URLs.
+- Server-side URL syntax validation through the deployed Fastify API, with local browser parsing as fallback.
 - Local-only demonstration history stored in the current browser.
 - No navigation to, fetching of, rendering of, or execution from the submitted target URL.
 - Clear status reporting: remote scan engine is **NOT CONFIGURED**.
@@ -14,7 +14,7 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 A valid URL is not necessarily safe. This preview does not perform DNS lookups, HTTP requests, redirect analysis, TLS inspection, reputation checks, malware analysis or isolated browser rendering. It must not be used to certify a URL as safe.
 
-The Node.js API in `server/index.js` is only a health/status shell. It intentionally does not fetch user-supplied URLs. GitHub Pages cannot run this Node.js API.
+The Fastify API is deployed separately on Render at `https://deep-link-intelligence-api.onrender.com`. It validates submitted URL syntax and intentionally does not fetch user-supplied URLs. GitHub Pages serves the frontend.
 
 ## Publish with GitHub Pages
 
@@ -68,7 +68,7 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Static frontend preview | Added |
 | Local URL syntax parsing | Added |
 | Browser-local history | Added |
-| Fastify + TypeScript API foundation | Added |
+| Fastify + TypeScript API | Deployed on Render; health endpoint verified |
 | URL syntax validation | Implemented and tested |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
@@ -76,8 +76,8 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Docker network topology / proxy container profile | Added; Compose validation and Docker image build passed in CI |
 | Deterministic proxy network addressing | Added; host subnet overlap check still required |
 | Host firewall enforcement / bypass tests | Not implemented |
-| Database provisioned and integrated | Not configured |
-| Isolated browser worker | Not implemented |
+| PostgreSQL database | Provisioned on Neon; schema and bounded-data migrations applied; API uses a scoped read-only role |
+| Isolated browser worker | Not implemented; remote inspection disabled |
 | Threat-intelligence providers | Not connected |
 | Production security tests | Not performed |
 
