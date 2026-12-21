@@ -256,3 +256,33 @@ specific acceptance run before remote fetching is enabled.
   approved resolver, private/special-use ranges, metadata addresses, and
   alternate routes from the actual proxy network.
 - Verify no disruption to unrelated workloads and management access.
+
+
+## One-command host report collection
+
+To collect both read-only reports into a single private local file on the
+actual Linux Docker host, run from the repository root:
+
+```sh
+bash deploy/firewall/collect-host-report.sh
+```
+
+Optionally choose an output path:
+
+```sh
+bash deploy/firewall/collect-host-report.sh "$HOME/dli-host-report.txt"
+```
+
+The collector invokes `inspect-host.sh` and `audit-host-prerequisites.sh`,
+records their exit codes, refuses to overwrite an existing report, and creates
+the file with owner-only permissions (mode 600). It does not alter firewall,
+Docker, sysctl, route, package, or service configuration.
+
+Before sharing the report, review and redact internal IP ranges, hostnames,
+interface names, VPN/VPC routes, Docker network IDs and any other
+infrastructure-sensitive details. Never include credentials, tokens, or keys.
+
+The collected report is the required input for preparing a deployment-specific
+firewall ruleset and rollback plan. Until that report is reviewed, no
+production firewall rules should be generated with assumed interface names,
+subnets, routes, or firewall-manager ownership.
