@@ -67,7 +67,7 @@ A Docker deployment prototype now exists: `backend/Dockerfile` runs the proxy as
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
-| Docker network topology / proxy container profile | Added; CI validation pending |\n| Host firewall enforcement / bypass tests | Not implemented |
+| Docker network topology / proxy container profile | Added; Compose validation and Docker image build passed in CI |\n| Host firewall enforcement / bypass tests | Not implemented |
 | Database provisioned and integrated | Not configured |
 | Isolated browser worker | Not implemented |
 | Threat-intelligence providers | Not connected |
