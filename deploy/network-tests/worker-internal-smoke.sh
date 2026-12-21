@@ -2,8 +2,8 @@
 set -euo pipefail
 
 image="${DLI_PROXY_TEST_IMAGE:-dli-egress-proxy:ci}"
-network="dli-worker-isolation-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
-proxy="dli-worker-isolation-proxy-${GITHUB_RUN_ID:-local}"
+network="dli-worker-isolation-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-${BASHPID}"
+proxy="dli-worker-isolation-proxy-${GITHUB_RUN_ID:-local}-${BASHPID}"
 
 cleanup() {
   docker rm -f "$proxy" >/dev/null 2>&1 || true
