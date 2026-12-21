@@ -88,18 +88,18 @@ trust an arbitrary client-supplied header as a worker identity.
 
 When the browser worker is added:
 
-1. Attach it only to `worker_internal`; never attach it to `proxy_egress`.
-2. Configure its browser proxy explicitly to the service DNS name and port
-   `egress-proxy:3128`.
-3. Set browser and process-level proxy variables consistently, but do not rely
+1. Attach it only to a dedicated, per-scan internal bridge; never attach it to `proxy_egress`. Do not place unrelated workers or jobs on the same bridge. A shared bridge permits peer discovery/reachability unless an independently verified bridge-layer policy prevents it.
+2. Give each job a private proxy endpoint/address on that job's bridge. Do not use an unauthenticated shared proxy endpoint as a substitute for job identity.
+3. Configure the browser proxy to the job's private proxy endpoint. Prefer a pinned internal IP over Docker DNS so the worker does not need external DNS resolution.
+4. Set browser and process-level proxy variables consistently, but do not rely
    on environment variables as the security boundary.
-4. Block all direct worker egress with Docker network isolation and host firewall
+5. Block all direct worker egress with Docker network isolation and host firewall
    policy. Test direct IPv4, IPv6, DNS, UDP, TCP, QUIC/UDP 443 and alternate
    interface routes from inside the worker.
-5. Do not publish the proxy port to the host or public interfaces.
-6. Ensure there is no second network attachment, host networking, privileged
+6. Do not publish the proxy port to the host or public interfaces.
+7. Ensure there is no second network attachment, host networking, privileged
    mode, host route, mounted socket, or fallback proxy configuration.
-7. Test redirects, subresources, WebSockets and service-worker requests; every
+8. Test redirects, subresources, WebSockets and service-worker requests; every
    external connection must pass through the same policy or be blocked.
 
 ## Selected host firewall integration
@@ -170,8 +170,9 @@ host discovery and isolated-host acceptance testing are mandatory.
 CI runs `deploy/network-tests/worker-internal-smoke.sh` after building the proxy
 image. It creates a temporary Docker bridge marked `internal: true`, attaches
 the proxy and a worker-like test container, verifies the worker can reach the
-proxy listener, and verifies direct TCP connections to public IPv4 and IPv6
-targets fail. The script removes its temporary container and network on exit.
+proxy listener, and checks direct TCP access to public IPv4/IPv6, external DNS,
+cloud metadata and private IPv4 targets. It also disables the worker's resolver
+and tests that hostname resolution and direct UDP DNS/UDP 443 receive no reply. The script removes its temporary container and network on exit.
 
 This is a useful regression test for the Docker internal-network property. It
 does **not** prove host firewall rules, DNS-query leakage prevention, UDP/QUIC
@@ -186,7 +187,9 @@ separate host-level acceptance tests.
 - Prove a container attached only to `worker_internal` cannot reach public IPv4,
   public IPv6, DNS resolvers, private networks, metadata endpoints or arbitrary
   TCP/UDP ports directly.
-- Prove the worker can reach the proxy listener and only the proxy listener.
+- Prove the worker can reach the job's proxy listener and only that listener.
+- Prove separate jobs receive separate internal bridges and cannot connect to one another.
+- Prove worker DNS is disabled and all hostname resolution occurs in the proxy's validated resolver.
 - Prove the proxy cannot reach private, link-local, loopback or metadata targets,
   even if application-level checks are bypassed.
 - Prove there is no published proxy port and no direct-egress fallback.
