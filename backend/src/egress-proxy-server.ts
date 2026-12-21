@@ -52,12 +52,21 @@ server.listen(port, host, () => {
   process.stdout.write(`DLI egress proxy listening on ${host}:${port}\n`);
 });
 
+let shuttingDown = false;
+
 function shutdown(signal: string): void {
-  process.stdout.write(`DLI egress proxy shutting down: ${signal}\n`);
+  if (shuttingDown) return;
+  shuttingDown = true;
+  process.stdout.write(`DLI egress proxy shutting down: ${signal}\\n`);
+
+  // Stop accepting first, then terminate active client/upstream sockets.
+  // Closing the client side also aborts any DNS lookup still in progress.
   server.close((error) => {
     if (error) process.exitCode = 1;
-    process.exit();
   });
+  for (const socket of activeSockets) socket.destroy();
+
+  // A bounded fallback protects against an unexpected stuck handle.
   setTimeout(() => process.exit(1), 5_000).unref();
 }
 
