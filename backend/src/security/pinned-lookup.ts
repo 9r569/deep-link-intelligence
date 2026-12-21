@@ -85,6 +85,13 @@ export function createPinnedLookup(
     }
 
     const selected = candidates[0];
+    if (!selected) {
+      const error = Object.assign(new Error("No pinned address is available."), {
+        code: "ENOTFOUND"
+      }) as NodeJS.ErrnoException;
+      callback(error, "");
+      return;
+    }
     callback(null, selected.address, selected.family);
   };
 
