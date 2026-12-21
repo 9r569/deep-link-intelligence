@@ -264,7 +264,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   });
 
   const riskAssessment = assessRisk(findings, validation.ok);
-  const riskScore = riskAssessment.score ?? 0;
+  const riskScore = riskAssessment.score;
   const verdict = !validation.ok
     ? "INVALID"
     : riskAssessment.level === "HIGH" || riskAssessment.level === "CRITICAL"
