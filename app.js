@@ -142,6 +142,44 @@
     );
   }
 
+  function openStatusDetails(title, state, message, meta = "") {
+    let dialog = $("#statusDetailsDialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "statusDetailsDialog";
+      dialog.className = "status-details-dialog";
+      dialog.innerHTML = '<div class="status-dialog-head"><div><p class="eyebrow">STATUS EXPLANATION</p><h2 id="statusDialogTitle"></h2></div><button type="button" class="status-dialog-close" aria-label="Close details">×</button></div><span id="statusDialogState" class="status-dialog-state"></span><p id="statusDialogMessage" class="status-dialog-message"></p><p id="statusDialogMeta" class="status-dialog-meta"></p><div class="status-dialog-actions"><button type="button" class="primary-button status-dialog-dismiss">Close</button></div>';
+      document.body.appendChild(dialog);
+    }
+    if (dialog.dataset.eventsBound !== "true") {
+      dialog.querySelectorAll(".status-dialog-close,.status-dialog-dismiss").forEach(button =>
+        button.addEventListener("click", () => dialog.close())
+      );
+      dialog.addEventListener("click", event => {
+        if (event.target === dialog) dialog.close();
+      });
+      dialog.dataset.eventsBound = "true";
+    }
+    $("#statusDialogTitle", dialog).textContent = title;
+    $("#statusDialogState", dialog).textContent = state;
+    $("#statusDialogState", dialog).className = "status-dialog-state " + (/available|completed|active/i.test(state) ? "is-available" : "is-unavailable");
+    $("#statusDialogMessage", dialog).textContent = message;
+    $("#statusDialogMeta", dialog).textContent = meta;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+  }
+
+  document.addEventListener("click", event => {
+    const trigger = event.target.closest(".status-detail-trigger, .engine-detail-trigger");
+    if (!trigger) return;
+    openStatusDetails(
+      trigger.dataset.statusTitle || "Analysis engine",
+      trigger.dataset.statusState || "Status unavailable",
+      trigger.dataset.statusMessage || "No additional explanation was provided by the service.",
+      trigger.dataset.statusMeta || ""
+    );
+  });
+
   function resultMarkup(item, scan = null) {
     if (!scan) {
       return `<div class="result-card">
@@ -170,9 +208,20 @@
         <span>Confidence</span><span>Limited</span>
       </div>
       <h3>Analysis engines</h3>
-      <div class="history-table">${(Array.isArray(scan.analysisEngines) ? scan.analysisEngines : []).map(engine =>
-        `<div class="provider-row"><span><strong>${escapeHtml(engine.name)}</strong><br><small class="muted">v${escapeHtml(engine.version)} · ${escapeHtml(engine.id)}</small></span><b>${escapeHtml(engine.status)} · ${escapeHtml(String(engine.findingCount))} findings</b></div>`
-      ).join("")}</div>
+      <div class="engine-card-grid">${(Array.isArray(scan.analysisEngines) ? scan.analysisEngines : []).map(engine => {
+        const findingCount = Number(engine.findingCount) || 0;
+        const completed = /completed|success|passed|active/i.test(String(engine.status));
+        const stateClass = completed ? "engine-state-complete" : "engine-state-other";
+        const description = engine.description || (findingCount === 0 ? "Check completed — no matching indicators found." : "Check completed — review detected indicators.");
+        const detail = engine.description || (findingCount === 0 ? "This engine completed its check and reported zero findings. Zero findings means this detector did not identify a matching indicator in the submitted URL; it does not prove the URL or website is safe." : "This engine evaluated its assigned URL indicators. Review the findings and analysis scope before interpreting the result.");
+        return `<button type="button" class="engine-card engine-detail-trigger" data-status-title="${escapeHtml(engine.name)}" data-status-state="${escapeHtml(engine.status)}" data-status-message="${escapeHtml(detail)}" data-status-meta="Engine ID: ${escapeHtml(engine.id)} · Version: ${escapeHtml(engine.version)} · Findings: ${escapeHtml(String(engine.findingCount))}">
+          <span class="engine-card-top"><span class="engine-card-icon" aria-hidden="true">◎</span><span class="engine-state ${stateClass}">${escapeHtml(engine.status)}</span></span>
+          <strong class="engine-card-name">${escapeHtml(engine.name)}</strong>
+          <span class="engine-card-description">${escapeHtml(description)}</span>
+          <span class="engine-card-footer"><span>v${escapeHtml(engine.version)} · ${escapeHtml(engine.id)}</span><b>${findingCount} findings</b></span>
+          <span class="engine-card-open">View engine details →</span>
+        </button>`;
+      }).join("") || '<p class="muted">No engine status data was returned for this scan.</p>'}</div>
       <h3>Findings</h3>
       <div class="history-table">${findingMarkup}</div>
       <div class="result-warning"><strong>Important:</strong> This multi-engine run analyses URL syntax, hostname patterns, brand-domain mismatch, credential-related parameter names, redirect-style parameters and encoded URL delimiters. DNS, HTTP, TLS, reputation feeds, malware and browser inspection are not included in this offline mode. A low score does not prove a website is safe.</div>
