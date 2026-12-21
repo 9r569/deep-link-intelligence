@@ -226,7 +226,7 @@
     }
     target.className = "history-table";
     target.innerHTML = historyItems.slice(0, 4).map(item =>
-      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">Not inspected</b></div>`
+      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">Static scan</b></div>`
     ).join("");
   }
 
