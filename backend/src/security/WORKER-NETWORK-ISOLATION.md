@@ -64,6 +64,26 @@ docker compose -f compose.egress.yml down
 The health check verifies that the local proxy listener accepts TCP connections.
 It does not verify external reachability, firewall policy, or URL inspection.
 
+## Proxy resource budgets
+
+The proxy enforces process-wide limits (not per-user or per-scan quotas):
+
+- Maximum 64 concurrent CONNECT requests by default.
+- Maximum 20 MiB transferred per individual tunnel by default.
+- Maximum 64 MiB of cumulative bytes across currently active tunnels by default.
+  The aggregate counter is released when either side of a tunnel closes.
+- DNS, connect and idle timeouts remain bounded.
+
+Compose can override the connection and byte budgets with
+`DLI_PROXY_MAX_CONCURRENT_CONNECTS`, `DLI_PROXY_MAX_TUNNEL_BYTES` and
+`DLI_PROXY_MAX_ACTIVE_TUNNEL_BYTES`. Values are validated by the proxy
+process; invalid values prevent startup.
+
+These aggregate limits are process-wide backpressure, **not per-job accounting**.
+A future worker must have a dedicated proxy identity/listener or an authenticated
+job-scoped control channel before per-worker quotas can be enforced. Do not
+trust an arbitrary client-supplied header as a worker identity.
+
 ## Mandatory worker rules
 
 When the browser worker is added:
