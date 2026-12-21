@@ -175,6 +175,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
     let clientClosed = false;
     let processingComplete = false;
     let released = false;
+    const dnsAbortController = new AbortController();
     const releaseSlotIfFinished = () => {
       if (released || !clientClosed || !processingComplete) return;
       released = true;
@@ -182,6 +183,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
     };
     client.once("close", () => {
       clientClosed = true;
+      dnsAbortController.abort();
       releaseSlotIfFinished();
     });
     client.pause();
@@ -198,9 +200,12 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
       let resolution: DnsValidationResult;
       try {
         resolution = await Promise.race([
-          resolvePublicHost(parsed.target.hostname, resolver),
+          resolvePublicHost(parsed.target.hostname, resolver, dnsAbortController.signal),
           new Promise<never>((_, reject) => {
-            dnsTimer = setTimeout(() => reject(new Error("DNS resolution timed out.")), dnsTimeoutMs);
+            dnsTimer = setTimeout(() => {
+              dnsAbortController.abort();
+              reject(new Error("DNS resolution timed out."));
+            }, dnsTimeoutMs);
           })
         ]);
       } catch {
