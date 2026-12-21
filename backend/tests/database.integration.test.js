@@ -117,7 +117,8 @@ async function main() {
     const health = await firstApp.inject({ method: "GET", url: "/api/health" });
     assert.equal(health.statusCode, 200);
     assert.equal(health.json().database, "CONFIGURED");
-    assert.equal(health.json().scanEngine, "NOT_CONFIGURED");
+    assert.equal(health.json().scanEngine, "CONFIGURED");
+    assert.equal(health.json().scanMode, "STATIC_ONLY");
     assert.equal(health.json().remoteFetching, false);
 
     const firstReadiness = await firstApp.inject({ method: "GET", url: "/api/ready" });
