@@ -28,12 +28,14 @@ export interface EgressProxyOptions {
   dnsTimeoutMs?: number;
   tunnelIdleTimeoutMs?: number;
   maxConcurrentConnects?: number;
+  maxTunnelBytes?: number;
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 const DEFAULT_DNS_TIMEOUT_MS = 5_000;
 const DEFAULT_TUNNEL_IDLE_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_CONCURRENT_CONNECTS = 64;
+const DEFAULT_MAX_TUNNEL_BYTES = 20 * 1024 * 1024;
 const MAX_AUTHORITY_LENGTH = 512;
 
 export function parseConnectAuthority(authority: string): ConnectTargetResult {
@@ -130,6 +132,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   const dnsTimeoutMs = options.dnsTimeoutMs ?? DEFAULT_DNS_TIMEOUT_MS;
   const tunnelIdleTimeoutMs = options.tunnelIdleTimeoutMs ?? DEFAULT_TUNNEL_IDLE_TIMEOUT_MS;
   const maxConcurrentConnects = options.maxConcurrentConnects ?? DEFAULT_MAX_CONCURRENT_CONNECTS;
+  const maxTunnelBytes = options.maxTunnelBytes ?? DEFAULT_MAX_TUNNEL_BYTES;
 
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
     throw new Error("connectTimeoutMs must be between 100 and 30000.");
@@ -142,6 +145,9 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
   }
   if (!Number.isInteger(maxConcurrentConnects) || maxConcurrentConnects < 1 || maxConcurrentConnects > 4096) {
     throw new Error("maxConcurrentConnects must be between 1 and 4096.");
+  }
+  if (!Number.isSafeInteger(maxTunnelBytes) || maxTunnelBytes < 1024 || maxTunnelBytes > 1024 * 1024 * 1024) {
+    throw new Error("maxTunnelBytes must be between 1024 and 1073741824.");
   }
 
   let activeConnects = 0;
@@ -229,6 +235,17 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         client.destroy();
         upstream.destroy();
       };
+      let tunnelBytes = head.length;
+      const accountTunnelBytes = (chunk: Buffer | string) => {
+        tunnelBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
+        if (tunnelBytes > maxTunnelBytes) destroyTunnel();
+      };
+      if (tunnelBytes > maxTunnelBytes) {
+        destroyTunnel();
+        return;
+      }
+      client.on("data", accountTunnelBytes);
+      upstream.on("data", accountTunnelBytes);
       clientSocket.setTimeout(tunnelIdleTimeoutMs, destroyTunnel);
       // Production connectors return net.Socket instances. Guard the method
       // so lightweight injected test doubles remain usable.
