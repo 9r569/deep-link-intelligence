@@ -143,6 +143,32 @@ export function buildApp(): FastifyInstance {
 
   // Offline heuristic scan. It never makes outbound requests to the submitted host.
   app.post<{ Body: { url: string } }>("/api/v1/urls/scan", {
+    onRequest: async (request, reply) => {
+      const now = Date.now();
+      const key = request.ip;
+      let bucket = validationRateBuckets.get(key);
+      if (!bucket || bucket.resetAt <= now) {
+        if (validationRateBuckets.size >= VALIDATION_RATE_MAX_KEYS) {
+          for (const [address, entry] of validationRateBuckets) {
+            if (entry.resetAt <= now) validationRateBuckets.delete(address);
+          }
+        }
+        if (!validationRateBuckets.has(key) &&
+            validationRateBuckets.size >= VALIDATION_RATE_MAX_KEYS) {
+          reply.header("Retry-After", "60");
+          return reply.code(503).send({ error: "RATE_LIMIT_CAPACITY" });
+        }
+        bucket = { count: 0, resetAt: now + VALIDATION_RATE_WINDOW_MS };
+        validationRateBuckets.set(key, bucket);
+      }
+      bucket.count += 1;
+      validationRequestCount += 1;
+      if (bucket.count > VALIDATION_RATE_LIMIT) {
+        const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+        reply.header("Retry-After", String(retryAfter));
+        return reply.code(429).send({ error: "RATE_LIMITED" });
+      }
+    },
     schema: {
       body: {
         type: "object",
