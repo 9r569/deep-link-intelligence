@@ -21,6 +21,7 @@ test("detailed report does not disclose URL paths or sensitive query values", ()
   assert.equal(serialized.includes("top-secret-value"), false);
   assert.equal(serialized.includes("/account/reset"), false);
   assert.ok(result.report.findingEvidence.length > 0);
+  assert.ok(result.report.findingEvidence.every((entry) => typeof entry.engineId === "string" && entry.engineId.length > 0));
 });
 
 test("invalid URL report is explicitly unscorable rather than zero-risk", () => {
