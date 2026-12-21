@@ -174,8 +174,6 @@ export function buildApp(): FastifyInstance {
   });
 
   app.setErrorHandler((error: unknown, request, reply) => {
-    request.log.error({ err: error }, "Request failed");
-
     const candidateStatus = (
       typeof error === "object" &&
       error !== null &&
@@ -186,16 +184,39 @@ export function buildApp(): FastifyInstance {
     const statusCode = candidateStatus >= 400 && candidateStatus < 500
       ? candidateStatus
       : 500;
-    const safeClientMessage = error instanceof Error
-      ? error.message
-      : "The request could not be processed.";
 
-    return reply.code(statusCode).send({
-      error: statusCode === 500 ? "INTERNAL_SERVER_ERROR" : "BAD_REQUEST",
-      message: statusCode === 500
-        ? "The server could not complete the request."
-        : safeClientMessage
-    });
+    // Do not log raw parser/validator errors: their messages can contain
+    // fragments of attacker-controlled request data.
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorCode = (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string"
+    ) ? error.code : "UNCLASSIFIED";
+    request.log.error(
+      { errorName, errorCode, statusCode },
+      "Request failed"
+    );
+
+    const clientErrors: Record<number, { error: string; message: string }> = {
+      400: { error: "BAD_REQUEST", message: "The request is invalid." },
+      413: { error: "PAYLOAD_TOO_LARGE", message: "The request body is too large." },
+      415: { error: "UNSUPPORTED_MEDIA_TYPE", message: "The request content type is not supported." }
+    };
+    const safeClientError = clientErrors[statusCode] ?? {
+      error: "CLIENT_ERROR",
+      message: "The request could not be accepted."
+    };
+
+    return reply.code(statusCode).send(
+      statusCode === 500
+        ? {
+            error: "INTERNAL_SERVER_ERROR",
+            message: "The server could not complete the request."
+          }
+        : safeClientError
+    );
   });
 
   return app;

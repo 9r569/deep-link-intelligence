@@ -41,3 +41,87 @@ test("API responses include baseline security headers", async () => {
     await app.close();
   }
 });
+
+test("malformed JSON errors use a stable message without reflecting payload data", async () => {
+  const app = buildApp();
+  const marker = "private-request-marker";
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/validate",
+      headers: { "content-type": "application/json" },
+      payload: `{"url":"https://example.com","marker":"${marker}"`
+    });
+    assert.equal(response.statusCode, 400);
+    assert.deepEqual(response.json(), {
+      error: "BAD_REQUEST",
+      message: "The request is invalid."
+    });
+    assert.equal(response.body.includes(marker), false);
+  } finally {
+    await app.close();
+  }
+});
+
+test("oversized request bodies return a stable non-reflective error", async () => {
+  const app = buildApp();
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/validate",
+      headers: { "content-type": "application/json" },
+      payload: "x".repeat(64 * 1024 + 1)
+    });
+    assert.equal(response.statusCode, 413);
+    assert.deepEqual(response.json(), {
+      error: "PAYLOAD_TOO_LARGE",
+      message: "The request body is too large."
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test("unsupported request content types return a stable error", async () => {
+  const app = buildApp();
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/validate",
+      headers: { "content-type": "application/xml" },
+      payload: "https://example.com"
+    });
+    assert.equal(response.statusCode, 415);
+    assert.deepEqual(response.json(), {
+      error: "UNSUPPORTED_MEDIA_TYPE",
+      message: "The request content type is not supported."
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test("validation rate limit cannot be bypassed with spoofed forwarded IP headers", async () => {
+  const app = buildApp();
+  try {
+    let lastResponse;
+    for (let index = 0; index < 31; index += 1) {
+      lastResponse = await app.inject({
+        method: "POST",
+        url: "/api/v1/urls/validate",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": `198.51.100.${index + 1}`
+        },
+        payload: { url: "https://example.com" }
+      });
+    }
+
+    assert.equal(lastResponse.statusCode, 429);
+    assert.equal(lastResponse.json().error, "RATE_LIMITED");
+    assert.ok(Number(lastResponse.headers["retry-after"]) >= 1);
+  } finally {
+    await app.close();
+  }
+});
+
