@@ -206,7 +206,7 @@ export async function scanUrlLive(input: unknown, signal?: AbortSignal): Promise
       result.network.contentType = response.contentType;
       result.network.responseBytesObserved += response.bytesObserved;
       result.network.tls = response.tls;
-      if (secure && response.tls && !response.tls.authorized) {
+      if (current.protocol === "https:" && response.tls && !response.tls.authorized) {
         result.findings.push({
           code: "TLS_CERTIFICATE_NOT_TRUSTED", severity: "high",
           title: "TLS certificate could not be trusted",
