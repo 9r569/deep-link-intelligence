@@ -1,5 +1,15 @@
 import { createEgressProxyServer } from "./security/egress-proxy";
 
+function readBoundedInteger(name: string, value: string | undefined, fallback: number, min: number, max: number): number {
+  if (value === undefined || value === "") return fallback;
+  if (!/^\\d+$/.test(value)) throw new Error(`${name} must be an integer.`);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${name} must be between ${min} and ${max}.`);
+  }
+  return parsed;
+}
+
 function readPort(value: string | undefined): number {
   if (!value) return 3128;
   if (!/^\d{1,5}$/.test(value)) {
@@ -14,7 +24,14 @@ function readPort(value: string | undefined): number {
 
 const host = process.env.EGRESS_PROXY_HOST ?? "0.0.0.0";
 const port = readPort(process.env.EGRESS_PROXY_PORT);
-const server = createEgressProxyServer();
+const server = createEgressProxyServer({
+  connectTimeoutMs: readBoundedInteger("EGRESS_PROXY_CONNECT_TIMEOUT_MS", process.env.EGRESS_PROXY_CONNECT_TIMEOUT_MS, 5_000, 100, 30_000),
+  dnsTimeoutMs: readBoundedInteger("EGRESS_PROXY_DNS_TIMEOUT_MS", process.env.EGRESS_PROXY_DNS_TIMEOUT_MS, 5_000, 100, 15_000),
+  tunnelIdleTimeoutMs: readBoundedInteger("EGRESS_PROXY_TUNNEL_IDLE_TIMEOUT_MS", process.env.EGRESS_PROXY_TUNNEL_IDLE_TIMEOUT_MS, 60_000, 1_000, 300_000),
+  maxConcurrentConnects: readBoundedInteger("EGRESS_PROXY_MAX_CONCURRENT_CONNECTS", process.env.EGRESS_PROXY_MAX_CONCURRENT_CONNECTS, 64, 1, 4_096),
+  maxTunnelBytes: readBoundedInteger("EGRESS_PROXY_MAX_TUNNEL_BYTES", process.env.EGRESS_PROXY_MAX_TUNNEL_BYTES, 20 * 1024 * 1024, 1_024, 1024 * 1024 * 1024),
+  maxActiveTunnelBytes: readBoundedInteger("EGRESS_PROXY_MAX_ACTIVE_TUNNEL_BYTES", process.env.EGRESS_PROXY_MAX_ACTIVE_TUNNEL_BYTES, 64 * 1024 * 1024, 1_024, 4 * 1024 * 1024 * 1024)
+});
 
 server.headersTimeout = 5_000;
 server.requestTimeout = 10_000;
