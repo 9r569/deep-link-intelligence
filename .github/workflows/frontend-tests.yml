@@ -10,9 +10,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   frontend-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,5 +34,42 @@ jobs:
         run: docker compose -f compose.egress.yml config --quiet
       - name: Build hardened egress proxy image
         run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
+      - name: Verify proxy image runs as non-root under a restricted container profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id="$(docker run -d \
+            --network none \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 64 \
+            --memory 256m \
+            --cpus 0.50 \
+            dli-egress-proxy:ci)"
+          cleanup() {
+            docker rm -f "$container_id" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in {1..20}; do
+            if docker exec "$container_id" node -e '
+              const socket = require("node:net").connect(3128, "127.0.0.1");
+              socket.once("connect", () => { socket.end(); process.exit(0); });
+              socket.once("error", () => process.exit(1));
+            '; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          docker exec "$container_id" node -e '
+            if (typeof process.getuid !== "function" || process.getuid() === 0) {
+              process.exit(1);
+            }
+          '
       - name: Validate read-only host discovery script syntax
         run: bash -n deploy/firewall/inspect-host.sh
