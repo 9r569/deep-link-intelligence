@@ -227,3 +227,33 @@ test("rejects unsafe concurrent CONNECT limits", () => {
   assert.throws(() => createEgressProxyServer({ maxConcurrentConnects: 0 }));
   assert.throws(() => createEgressProxyServer({ maxConcurrentConnects: 4097 }));
 });
+
+
+test("closes a tunnel when its bidirectional byte budget is exceeded", async () => {
+  const upstream = new PassThrough();
+  const server = createEgressProxyServer({
+    maxTunnelBytes: 1024,
+    resolver: async () => [{ address: "93.184.216.34", family: 4 }],
+    connector: async () => upstream
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const closed = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: "127.0.0.1", port: address.port, method: "CONNECT", path: "public.example:443"
+    });
+    request.once("connect", (_response, socket) => {
+      socket.once("close", () => resolve(true));
+      socket.write(Buffer.alloc(1025));
+    });
+    request.once("error", reject);
+    request.end();
+  });
+  assert.equal(closed, true);
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("rejects unsafe tunnel byte budgets", () => {
+  assert.throws(() => createEgressProxyServer({ maxTunnelBytes: 100 }));
+  assert.throws(() => createEgressProxyServer({ maxTunnelBytes: 2 ** 31 }));
+});
