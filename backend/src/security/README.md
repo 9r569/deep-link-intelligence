@@ -23,3 +23,10 @@ Mandatory controls before any outbound connection:
 7. Apply the same policy at connection time to defeat DNS rebinding and TOCTOU races.
 
 Do not enable remote fetching based on this module alone.
+
+## Validation API
+
+`POST /api/v1/urls/validate` exposes only the preliminary validator. It returns
+minimized destination metadata and `inspection: NOT_INSPECTED`; it never performs
+DNS resolution or contacts the submitted host. Invalid URLs return a stable
+validation code. Request bodies reject unknown properties.
