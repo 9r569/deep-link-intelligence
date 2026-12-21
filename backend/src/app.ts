@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
-import { scanUrl } from "./security/url-scan-engine";
+import { scanUrlWithEngines } from "./security/multi-engine-analysis";
 import { scanUrlLive } from "./security/live-network-scan";
 
 const SERVICE_NAME = "deep-link-intelligence";
@@ -116,6 +116,8 @@ export function buildApp(): FastifyInstance {
     service: SERVICE_NAME,
     apiVersion: API_VERSION,
     scanEngine: "CONFIGURED",
+    analysisEngineSuite: "DLI_MULTI_ENGINE_V1",
+    configuredAnalysisEngines: 5,
     scanMode: liveScanningEnabled ? "LIVE_NETWORK" : "STATIC_ONLY",
     database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
     remoteFetching: liveScanningEnabled
@@ -185,7 +187,7 @@ export function buildApp(): FastifyInstance {
     }
   }, async (request) => liveScanningEnabled
     ? scanUrlLive(request.body.url)
-    : scanUrl(request.body.url));
+    : scanUrlWithEngines(request.body.url));
 
   // Preliminary validation only: this route never resolves DNS or contacts
   // the supplied destination. A valid result is not a safety verdict.
