@@ -16,6 +16,13 @@ async function start(): Promise<void> {
   } catch (error) {
     app.log.error(error, "Unable to start API server");
     process.exitCode = 1;
+    try {
+      // A failed listen must release any resources initialized by plugins
+      // or the application lifecycle before the process terminates.
+      await app.close();
+    } catch (closeError) {
+      app.log.error(closeError, "API cleanup after startup failure failed");
+    }
   }
 }
 
