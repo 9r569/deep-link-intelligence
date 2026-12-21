@@ -53,7 +53,9 @@ Reports must distinguish **confirmed**, **suspicious**, **unknown** and **not in
 
 A prototype HTTPS CONNECT proxy now exists in `backend/src/security/egress-proxy.ts`. It validates the full DNS answer set, connects only to a selected literal validated IP, permits TCP/443 only, rejects ordinary HTTP proxy requests, and leaves TLS end-to-end. See `backend/src/security/EGRESS-PROXY.md`. Its automated tests use fake DNS and an injected upstream stream; they do not contact arbitrary destinations.
 
-A Docker deployment prototype now exists: `backend/Dockerfile` runs the proxy as a non-root user with a read-only filesystem, dropped capabilities and resource limits; `compose.egress.yml` places the future worker on an internal-only network and keeps the proxy port unpublished. See `backend/src/security/WORKER-NETWORK-ISOLATION.md`. This topology has not yet been started or tested on a host, no browser worker exists, and host-level firewall enforcement remains a mandatory deployment gate. The proxy has no worker authentication or quotas and does not support plain HTTP destinations. Remote fetching remains disabled.
+A Docker deployment prototype now exists: `backend/Dockerfile` runs the proxy as a non-root user with a read-only filesystem, dropped capabilities and resource limits. `compose.egress.yml` places the future worker on an internal-only network, keeps the proxy port unpublished, and assigns configurable static IPv4 addresses for deterministic firewall planning. The default subnets are examples and must be checked for overlap with host, VPN, LAN, cloud and Docker routes before deployment. See `backend/src/security/WORKER-NETWORK-ISOLATION.md`.
+
+This topology has not yet been started or tested on a host, no browser worker exists, and host-level firewall enforcement remains a mandatory deployment gate. Firewall policy must account for the actual Docker firewall backend and bridge-layer forwarding; generic rules must not be applied blindly. The proxy has no worker authentication or quotas and does not support plain HTTP destinations. Remote fetching remains disabled.
 
 ## Project status
 
@@ -67,7 +69,9 @@ A Docker deployment prototype now exists: `backend/Dockerfile` runs the proxy as
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
-| Docker network topology / proxy container profile | Added; Compose validation and Docker image build passed in CI |\n| Host firewall enforcement / bypass tests | Not implemented |
+| Docker network topology / proxy container profile | Added; Compose validation and Docker image build passed in CI |
+| Deterministic proxy network addressing | Added; host subnet overlap check still required |
+| Host firewall enforcement / bypass tests | Not implemented |
 | Database provisioned and integrated | Not configured |
 | Isolated browser worker | Not implemented |
 | Threat-intelligence providers | Not connected |
