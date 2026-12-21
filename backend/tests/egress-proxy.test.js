@@ -260,8 +260,7 @@ test("rejects unsafe tunnel byte budgets", () => {
 
 
 test("enforces an aggregate active-tunnel byte budget across CONNECT requests", async () => {
-  const makeUpstream = () => new Duplex({ read() {}, write(_chunk, _encoding, callback) { callback(); } });
-  const upstreams = [makeUpstream(), makeUpstream()];
+  const upstreams = [new PassThrough(), new PassThrough()];
   let upstreamIndex = 0;
   const server = createEgressProxyServer({
     maxTunnelBytes: 2048,
@@ -284,12 +283,14 @@ test("enforces an aggregate active-tunnel byte budget across CONNECT requests", 
   const first = await openTunnel();
   const second = await openTunnel();
   const secondClosed = new Promise((resolve) => second.once("close", resolve));
-  first.write(Buffer.alloc(700));
-  second.write(Buffer.alloc(700));
-  await secondClosed;
+  upstreams[0].write(Buffer.alloc(700));
+  upstreams[1].write(Buffer.alloc(700));
+  await Promise.race([secondClosed, new Promise((resolve) => setTimeout(resolve, 250))]);
 
   assert.equal(second.destroyed, true);
   first.destroy();
+  second.destroy();
+  upstreams.forEach((upstream) => upstream.destroy());
   await new Promise((resolve) => server.close(resolve));
 });
 
