@@ -162,7 +162,8 @@
         <span>Risk score</span><strong>${escapeHtml(String(scan.riskScore))}/100</strong>
         <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
         <span>Engine</span><span>${escapeHtml(scan.engine)}</span>
-        <span>Analysis mode</span><span>Offline static heuristics</span>
+        <span>Analysis mode</span><span>Offline static heuristics (no remote fetch)</span>
+        <span>Brand domain check</span><span>${escapeHtml(scan.checks?.brandDomain || "NOT_AVAILABLE")}</span>
         <span>Confidence</span><span>Limited</span>
       </div>
       <h3>Findings</h3>
