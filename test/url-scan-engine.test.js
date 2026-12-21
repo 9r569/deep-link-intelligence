@@ -18,16 +18,16 @@ test("recognizes official brand subdomains", () => {
 });
 
 test("flags a brand term placed before an unrelated registered domain", () => {
-  const result = scanUrl("https://facebook.com.evil.example/");
+  const result = scanUrl("https://facebook.com.evil-domain.org/");
   const finding = result.findings.find((item) => item.code === "UNVERIFIED_BRAND_TERM_IN_HOST");
   assert.ok(finding);
   assert.equal(finding.severity, "medium");
-  assert.ok(finding.evidence.includes("hostname=facebook.com.evil.example"));
+  assert.ok(finding.evidence.includes("hostname=facebook.com.evil-domain.org"));
   assert.equal(result.verdict, "SUSPICIOUS");
 });
 
 test("flags a brand term embedded in an unverified hostname", () => {
-  const result = scanUrl("https://secure-facebook-login.example/");
+  const result = scanUrl("https://secure-facebook-login.org/");
   assert.equal(result.checks.brandDomain, "UNVERIFIED_BRAND_TERM");
   assert.ok(result.findings.some((finding) => finding.code === "UNVERIFIED_BRAND_TERM_IN_HOST"));
 });
