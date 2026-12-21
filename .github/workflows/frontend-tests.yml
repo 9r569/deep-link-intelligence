@@ -77,5 +77,7 @@ jobs:
         run: bash -n deploy/firewall/audit-host-prerequisites.sh
       - name: Validate read-only host discovery script syntax
         run: bash -n deploy/firewall/inspect-host.sh
+      - name: Validate host report collector syntax
+        run: bash -n deploy/firewall/collect-host-report.sh
       - name: Validate network isolation smoke test syntax
         run: bash -n deploy/network-tests/worker-internal-smoke.sh
