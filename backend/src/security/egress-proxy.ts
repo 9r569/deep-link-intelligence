@@ -1,6 +1,6 @@
 import { domainToASCII } from "node:url";
 import { isIP } from "node:net";
-import { createServer, type Server, type Socket } from "node:net";
+import { connect as netConnect, createServer, type Server, type Socket } from "node:net";
 import { resolvePublicHost, type DnsResolver, type ResolvedAddress } from "./dns-validation";
 
 export interface ConnectTarget {
@@ -87,9 +87,7 @@ export function parseConnectAuthority(authority: string): ConnectTargetResult {
 
 const defaultPinnedConnector: PinnedConnector = (address, port, timeoutMs) =>
   new Promise((resolve, reject) => {
-    const socket = createServer; // Keep net socket construction explicit below.
-    void socket;
-    const connection = new (requireNetSocket())({
+    const connection = netConnect({
       host: address.address,
       family: address.family,
       port
@@ -112,12 +110,6 @@ const defaultPinnedConnector: PinnedConnector = (address, port, timeoutMs) =>
       resolve(connection);
     });
   });
-
-// Kept as a function so tests can inject a connector and never open outbound sockets.
-function requireNetSocket(): typeof import("node:net").Socket {
-  return require("node:net").Socket;
-}
-
 function sendProxyError(client: Socket, status: number, reason: string): void {
   if (client.destroyed) return;
   client.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
