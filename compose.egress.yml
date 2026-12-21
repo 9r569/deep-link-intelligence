@@ -1,0 +1,50 @@
+services:
+  egress-proxy:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: dli-egress-proxy:local
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.50
+    expose:
+      - "3128"
+    environment:
+      NODE_ENV: production
+      EGRESS_PROXY_HOST: 0.0.0.0
+      EGRESS_PROXY_PORT: "3128"
+    networks:
+      - worker_internal
+      - proxy_egress
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const s=require('node:net').connect(3128,'127.0.0.1');s.once('connect',()=>{s.end();process.exit(0)});s.once('error',()=>process.exit(1));"
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+networks:
+  # Future browser worker attaches ONLY to this internal network.
+  # Docker's internal network mode prevents it from routing directly outside.
+  worker_internal:
+    driver: bridge
+    internal: true
+
+  # Only the egress proxy attaches here to reach public destinations.
+  # Host firewall policy must additionally restrict proxy egress to TCP/443
+  # and prevent access to private/special-use/metadata ranges.
+  proxy_egress:
+    driver: bridge
