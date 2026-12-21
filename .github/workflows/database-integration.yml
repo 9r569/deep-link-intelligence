@@ -1,0 +1,49 @@
+name: Database integration tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dli_test
+          POSTGRES_PASSWORD: dli_test_password
+          POSTGRES_DB: dli_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dli_test -d dli_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build backend
+        run: npm run build
+      - name: Run isolated PostgreSQL migration integration tests
+        env:
+          DATABASE_URL: postgresql://dli_test:dli_test_password@127.0.0.1:5432/dli_test
+        run: node backend/tests/database.integration.test.js
