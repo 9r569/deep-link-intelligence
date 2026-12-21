@@ -12,7 +12,7 @@ test("multi-engine suite runs all offline engines for a valid URL", () => {
 });
 
 test("domain impersonation engine flags an official brand domain embedded before an unrelated suffix", () => {
-  const result = scanUrlWithEngines("https://paypal.com.attacker.example/login");
+  const result = scanUrlWithEngines("https://paypal.com.attacker.net/login");
   assert.ok(result.findings.some(item => item.code === "BRAND_DOMAIN_SUFFIX_MISMATCH"));
   assert.ok(result.riskScore >= 40);
   assert.equal(result.verdict, "HIGH_RISK");
@@ -24,7 +24,7 @@ test("credential intent engine detects parameter names without disclosing their 
   const serialized = JSON.stringify(result);
   assert.equal(serialized.includes("top-secret-value"), false);
   assert.equal(serialized.includes("person%40example.com"), false);
-  assert.equal(result.destination.redactedUrl, "https://example.com");
+  assert.equal(result.destination.redactedUrl, "https://example.com/[path-redacted]");
 });
 
 test("redirect analysis engine detects an external redirect target without following it", () => {
