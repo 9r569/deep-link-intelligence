@@ -7,11 +7,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DISCOVERY="$ROOT/deploy/firewall/inspect-host.sh"
 AUDIT="$ROOT/deploy/firewall/audit-host-prerequisites.sh"
 
-if [[ ! -x "$DISCOVERY" || ! -f "$DISCOVERY" ]]; then
+if [[ ! -f "$DISCOVERY" ]]; then
   echo "Missing discovery script: $DISCOVERY" >&2
   exit 2
 fi
-if [[ ! -x "$AUDIT" || ! -f "$AUDIT" ]]; then
+if [[ ! -f "$AUDIT" ]]; then
   echo "Missing audit script: $AUDIT" >&2
   exit 2
 fi
