@@ -110,19 +110,28 @@ async function main() {
     await client.end();
   }
 
-  const app = buildApp();
+  const firstApp = buildApp();
+  const secondApp = buildApp();
+  let firstAppClosed = false;
   try {
-    const health = await app.inject({ method: "GET", url: "/api/health" });
+    const health = await firstApp.inject({ method: "GET", url: "/api/health" });
     assert.equal(health.statusCode, 200);
     assert.equal(health.json().database, "CONFIGURED");
     assert.equal(health.json().scanEngine, "NOT_CONFIGURED");
     assert.equal(health.json().remoteFetching, false);
 
-    const readiness = await app.inject({ method: "GET", url: "/api/ready" });
-    assert.equal(readiness.statusCode, 200);
-    assert.equal(readiness.json().dependencies.database, "ok");
+    const firstReadiness = await firstApp.inject({ method: "GET", url: "/api/ready" });
+    assert.equal(firstReadiness.statusCode, 200);
+    assert.equal(firstReadiness.json().dependencies.database, "ok");
+
+    await firstApp.close();
+    firstAppClosed = true;
+    const secondReadiness = await secondApp.inject({ method: "GET", url: "/api/ready" });
+    assert.equal(secondReadiness.statusCode, 200);
+    assert.equal(secondReadiness.json().dependencies.database, "ok");
   } finally {
-    await app.close();
+    if (!firstAppClosed) await firstApp.close();
+    await secondApp.close();
   }
 
   process.stdout.write("Database migration integration tests passed.\n");

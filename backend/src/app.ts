@@ -1,5 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
-import { databaseConfigured, pool } from "./database/pool";
+import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
 
 const SERVICE_NAME = "deep-link-intelligence";
@@ -14,6 +14,10 @@ interface RateLimitBucket {
 }
 
 export function buildApp(): FastifyInstance {
+  // Each Fastify instance owns its pool; closing one app must not close another.
+  const pool = createDatabasePool();
+  const databaseConfigured = pool !== null;
+
   // Per-process abuse control. Production deployments with multiple API
   // replicas must additionally enforce a shared edge/gateway rate limit.
   const validationRateBuckets = new Map<string, RateLimitBucket>();
@@ -36,8 +40,7 @@ export function buildApp(): FastifyInstance {
     trustProxy: false
   });
 
-  // The Fastify application owns the shared database pool lifecycle. Any
-  // caller that closes the app also releases PostgreSQL resources.
+  // This Fastify application owns its database pool lifecycle.
   app.addHook("onClose", async () => {
     await pool?.end();
   });
