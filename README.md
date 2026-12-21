@@ -17,7 +17,7 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 
 A valid URL is not necessarily safe. The current multi-engine suite analyses URL syntax, hostname patterns, known-brand domain mismatches, credential-related parameter names, redirect-style query parameters, and selected encoded delimiters. The redirect engine inspects a parameter value transiently but does not visit the embedded destination. It does not perform DNS lookups, HTTP requests, actual redirect following, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
 
-The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and offline static heuristics; it intentionally does not fetch user-supplied URLs.
+The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and the offline multi-engine suite; it intentionally does not fetch user-supplied URLs.
 
 ## Publish with GitHub Pages
 
@@ -73,8 +73,8 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | Browser-local history | Added |
 | Fastify + TypeScript API | Deployed on Render; health endpoint verified |
 | URL syntax validation | Implemented and tested |
-| Offline multi-engine URL analysis (5 engines) | Implemented; CI verification pending |
-| Domain impersonation / credential intent / redirect parameter / URL obfuscation detectors | Implemented; CI verification pending |
+| Offline multi-engine URL analysis (5 engines) | Implemented; backend and frontend CI tests passed |
+| Domain impersonation / credential intent / redirect parameter / URL obfuscation detectors | Implemented; regression tests passed |
 | DNS answer validation | Implemented and tested |
 | Node.js pinned lookup helper | Implemented and tested |
 | HTTPS CONNECT egress proxy | Prototype added; build and automated tests passed in CI |
