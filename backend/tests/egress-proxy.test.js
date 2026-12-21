@@ -3,7 +3,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const net = require("node:net");
 const { PassThrough } = require("node:stream");
 
 function withTimeout(promise, timeoutMs, message) {
@@ -241,16 +240,17 @@ test("client disconnect cancels pending DNS and releases CONNECT capacity", { ti
   try {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
-    // Use a raw TCP socket so the test destroys the exact CONNECT client
-    // socket rather than relying on ClientRequest's internal socket lifecycle.
-    const first = net.connect(address.port, "127.0.0.1");
-    first.on("error", () => {});
-    const firstSocketClosed = new Promise((resolve) => first.once("close", resolve));
-    first.once("connect", () => {
-      first.write("CONNECT first.example:443 HTTP/1.1\r\nHost: first.example:443\r\n\r\n");
+    const first = http.request({
+      host: "127.0.0.1", port: address.port, method: "CONNECT", path: "first.example:443"
     });
+    first.on("error", () => {});
+    let firstSocket;
+    first.once("socket", (socket) => { firstSocket = socket; });
+    first.end();
     await withTimeout(resolverStarted, 2_000, "First DNS resolver did not start.");
-    first.destroy();
+    if (!firstSocket) throw new Error("HTTP client socket was not assigned.");
+    const firstSocketClosed = new Promise((resolve) => firstSocket.once("close", resolve));
+    firstSocket.destroy();
     await withTimeout(firstSocketClosed, 2_000, "First client socket did not close.");
     await withTimeout(resolverCancelledPromise, 2_000, "Server did not cancel DNS after client disconnect.");
 
