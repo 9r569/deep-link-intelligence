@@ -257,3 +257,42 @@ test("rejects unsafe tunnel byte budgets", () => {
   assert.throws(() => createEgressProxyServer({ maxTunnelBytes: 100 }));
   assert.throws(() => createEgressProxyServer({ maxTunnelBytes: 2 ** 31 }));
 });
+
+
+test("enforces an aggregate active-tunnel byte budget across CONNECT requests", async () => {
+  const upstreams = [new PassThrough(), new PassThrough()];
+  let upstreamIndex = 0;
+  const server = createEgressProxyServer({
+    maxTunnelBytes: 2048,
+    maxActiveTunnelBytes: 1024,
+    resolver: async () => [{ address: "93.184.216.34", family: 4 }],
+    connector: async () => upstreams[upstreamIndex++]
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+
+  const openTunnel = () => new Promise((resolve, reject) => {
+    const request = http.request({
+      host: "127.0.0.1", port: address.port, method: "CONNECT", path: "public.example:443"
+    });
+    request.once("connect", (_response, socket) => resolve(socket));
+    request.once("error", reject);
+    request.end();
+  });
+
+  const first = await openTunnel();
+  const second = await openTunnel();
+  const secondClosed = new Promise((resolve) => second.once("close", resolve));
+  first.write(Buffer.alloc(700));
+  second.write(Buffer.alloc(700));
+  await secondClosed;
+
+  assert.equal(second.destroyed, true);
+  first.destroy();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("rejects unsafe aggregate active-tunnel byte budgets", () => {
+  assert.throws(() => createEgressProxyServer({ maxActiveTunnelBytes: 100 }));
+  assert.throws(() => createEgressProxyServer({ maxActiveTunnelBytes: 5 * 1024 * 1024 * 1024 }));
+});
