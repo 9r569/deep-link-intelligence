@@ -32,7 +32,7 @@
         <a class="nav-link" href="#help" data-page="help"><span class="nav-icon">?</span>Help & guidance</a>
       </nav>
       <div class="sidebar-bottom">
-        <div class="engine-card"><span class="status-dot"></span><div><strong>Inspection engine</strong><small>Not connected</small></div><span class="tag">OFFLINE</span></div>
+        <div class="engine-card"><span class="status-dot"></span><div><strong>Inspection engine</strong><small>Static heuristics active</small></div><span class="tag">LIMITED</span></div>
         <div class="profile"><div class="avatar">DL</div><div><strong>Local workspace</strong><small>Browser session</small></div></div>
       </div>
     </aside>
@@ -46,7 +46,7 @@
 
       <section class="page active" id="page-overview">
         <div class="page-heading"><div><div class="eyebrow">SECURITY WORKSPACE</div><h1>Link intelligence, <span>with clarity.</span></h1><p>Review a URL before you decide whether to open it.</p></div><button class="primary-button" data-go="inspect">＋ Inspect a link</button></div>
-        <div class="notice"><span class="notice-icon">!</span><div><strong>API connected — remote security inspection engine is not configured</strong><p>The DLI API validates URL syntax only. It never visits the submitted destination, resolves its domain, follows redirects or verifies whether a link is safe.</p></div><span class="notice-state">NOT CONFIGURED</span></div>
+        <div class="notice"><span class="notice-icon">!</span><div><strong>Static URL scan engine is active — remote inspection is not enabled</strong><p>DLI analyses URL structure and selected hostname patterns. It does not contact the destination, resolve DNS, follow redirects, inspect TLS, or check threat-intelligence and malware databases. A low-risk result is not proof of safety.</p></div><span class="notice-state">STATIC ONLY</span></div>
         <div class="metric-grid">
           <article class="metric-card"><div class="metric-label">Inspections in this browser</div><div class="metric-value" id="metricTotal">0</div><div class="metric-foot">Local inspection history</div></article>
           <article class="metric-card"><div class="metric-label">Confirmed threats</div><div class="metric-value">—</div><div class="metric-foot">No threat feed connected</div></article>
