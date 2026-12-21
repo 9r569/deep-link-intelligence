@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const { PassThrough } = require("node:stream");
+const { PassThrough, Duplex } = require("node:stream");
 const {
   createEgressProxyServer,
   parseConnectAuthority
@@ -260,7 +260,8 @@ test("rejects unsafe tunnel byte budgets", () => {
 
 
 test("enforces an aggregate active-tunnel byte budget across CONNECT requests", async () => {
-  const upstreams = [new PassThrough(), new PassThrough()];
+  const makeUpstream = () => new Duplex({ read() {}, write(_chunk, _encoding, callback) { callback(); } });
+  const upstreams = [makeUpstream(), makeUpstream()];
   let upstreamIndex = 0;
   const server = createEgressProxyServer({
     maxTunnelBytes: 2048,
