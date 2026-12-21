@@ -59,7 +59,7 @@ done
 nft -f - <<NFT
 add table bridge $table
 add chain bridge $table forward { type filter hook forward priority -200; policy accept; }
-add rule bridge $table forward iifname "$bridge" ether type ip ip saddr $worker_ip ip daddr != $proxy_ip counter drop
+add rule bridge $table forward ether type ip ip saddr $worker_ip ip daddr != $proxy_ip counter drop
 NFT
 created_table=1
 
