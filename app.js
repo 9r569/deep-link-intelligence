@@ -107,7 +107,7 @@
   function inspect(raw) {
     const parsed = parseLocalUrl(raw);
     const item = {
-      id: (crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+      id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
       host: parsed.hostname,
       protocol: parsed.protocol.slice(0, -1).toUpperCase(),
       path: parsed.pathname || "/",
