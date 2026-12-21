@@ -1,0 +1,67 @@
+import Fastify, { type FastifyInstance } from "fastify";
+
+const SERVICE_NAME = "deep-link-intelligence";
+const API_VERSION = "v1";
+
+export function buildApp(): FastifyInstance {
+  const app = Fastify({
+    logger: {
+      level: process.env.LOG_LEVEL || "info",
+      redact: {
+        paths: [
+          "req.headers.authorization",
+          "req.headers.cookie",
+          "req.headers['set-cookie']"
+        ],
+        censor: "[REDACTED]"
+      }
+    },
+    bodyLimit: 64 * 1024,
+    requestTimeout: 15_000,
+    trustProxy: false,
+    disableRequestLogging: false
+  });
+
+  app.addHook("onSend", async (_request, reply, payload) => {
+    reply
+      .header("X-Content-Type-Options", "nosniff")
+      .header("X-Frame-Options", "DENY")
+      .header("Referrer-Policy", "no-referrer")
+      .header("Cache-Control", "no-store")
+      .header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+      .header("Cross-Origin-Resource-Policy", "same-site");
+    return payload;
+  });
+
+  app.get("/api/health", async () => ({
+    status: "ok",
+    service: SERVICE_NAME,
+    apiVersion: API_VERSION,
+    scanEngine: "NOT_CONFIGURED",
+    database: "NOT_CONFIGURED",
+    remoteFetching: false
+  }));
+
+  app.setNotFoundHandler(async (request, reply) => {
+    return reply.code(404).send({
+      error: "NOT_FOUND",
+      message: "The requested API route does not exist."
+    });
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    request.log.error({ err: error }, "Request failed");
+    const statusCode = error.statusCode && error.statusCode >= 400 && error.statusCode < 500
+      ? error.statusCode
+      : 500;
+
+    return reply.code(statusCode).send({
+      error: statusCode === 500 ? "INTERNAL_SERVER_ERROR" : "BAD_REQUEST",
+      message: statusCode === 500
+        ? "The server could not complete the request."
+        : error.message
+    });
+  });
+
+  return app;
+}
