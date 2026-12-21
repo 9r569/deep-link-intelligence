@@ -209,8 +209,17 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
     });
   }
 
+  // The base engine's broad brand-token signal is superseded by the
+  // stronger domain-boundary finding, so the same brand evidence is not scored twice.
+  const hasBrandDomainMismatch = extraFindings.some(
+    (item) => item.code === "BRAND_DOMAIN_SUFFIX_MISMATCH"
+  );
+  const baseFindings = hasBrandDomainMismatch
+    ? base.findings.filter((item) => item.code !== "BRAND_NAME_IN_HOST")
+    : base.findings;
+
   const seen = new Set<string>();
-  const findings = [...base.findings, ...extraFindings].filter((item) => {
+  const findings = [...baseFindings, ...extraFindings].filter((item) => {
     if (seen.has(item.code)) return false;
     seen.add(item.code);
     return true;
