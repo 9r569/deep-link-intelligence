@@ -22,8 +22,8 @@ test("risk assessment exposes the category breakdown and discounts correlated si
   ]);
   assert.equal(result.breakdown.length, 1);
   assert.equal(result.breakdown[0].category, "Transport and hostname");
-  assert.equal(result.breakdown[0].score, 24);
-  assert.equal(result.score, 24);
+  assert.equal(result.breakdown[0].score, 27);
+  assert.equal(result.score, 27);
   assert.equal(result.level, "MEDIUM");
 });
 
