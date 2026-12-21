@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
 
@@ -74,10 +76,32 @@ export function buildApp(): FastifyInstance {
       .header("X-Frame-Options", "DENY")
       .header("Referrer-Policy", "no-referrer")
       .header("Cache-Control", "no-store")
-      .header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+      .header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
       .header("Cross-Origin-Resource-Policy", "same-site");
     return payload;
   });
+
+  // Serve the dashboard and its static assets from this same origin.
+  // Fixed allowlist prevents user-controlled paths from reaching the filesystem.
+  const frontendFiles: Record<string, { file: string; contentType: string }> = {
+    "/": { file: "index.html", contentType: "text/html; charset=utf-8" },
+    "/index.html": { file: "index.html", contentType: "text/html; charset=utf-8" },
+    "/styles.css": { file: "styles.css", contentType: "text/css; charset=utf-8" },
+    "/app.js": { file: "app.js", contentType: "application/javascript; charset=utf-8" }
+  };
+
+  app.get("/", async (_request, reply) => {
+    const html = await readFile(join(process.cwd(), "public", "index.html"));
+    return reply.type("text/html; charset=utf-8").send(html);
+  });
+
+  for (const [route, asset] of Object.entries(frontendFiles)) {
+    if (route === "/") continue;
+    app.get(route, async (_request, reply) => {
+      const content = await readFile(join(process.cwd(), "public", asset.file));
+      return reply.type(asset.contentType).send(content);
+    });
+  }
 
   // Liveness: confirms only that the API process can respond.
   app.get("/api/health", async () => ({
