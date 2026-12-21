@@ -5,7 +5,7 @@ const { scanUrl } = require("../dist/security/url-scan-engine");
 
 test("static scan reports a low-risk baseline without claiming safety", () => {
   const result = scanUrl("https://example.com/");
-  assert.equal(result.engine, "DLI_STATIC_HEURISTIC");
+  assert.equal(result.engine, "DLI_STATIC_HEURISTIC_V2");
   assert.equal(result.mode, "STATIC_ONLY");
   assert.equal(result.verdict, "LOW_RISK");
   assert.equal(result.checks.dns, "NOT_PERFORMED");
@@ -46,7 +46,7 @@ test("scan API exposes static scan results and reports its limited mode", async 
     });
     assert.equal(response.statusCode, 200);
     const body = response.json();
-    assert.equal(body.engine, "DLI_STATIC_HEURISTIC");
+    assert.equal(body.engine, "DLI_STATIC_HEURISTIC_V2");
     assert.equal(body.mode, "STATIC_ONLY");
     assert.equal(body.checks.dns, "NOT_PERFORMED");
   } finally {

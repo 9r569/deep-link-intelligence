@@ -149,9 +149,12 @@
       INVALID: "URL rejected"
     };
     const findings = Array.isArray(scan.findings) ? scan.findings : [];
-    const findingMarkup = findings.map(finding =>
-      `<div class="provider-row"><span><strong>${escapeHtml(finding.title)}</strong><br><small class="muted">${escapeHtml(finding.detail)}</small></span><b>${escapeHtml(String(finding.severity).toUpperCase())}</b></div>`
-    ).join("");
+    const findingMarkup = findings.map(finding => {
+      const evidence = Array.isArray(finding.evidence) && finding.evidence.length
+        ? `<br><small class="muted">Evidence: ${escapeHtml(finding.evidence.join(" · "))}</small>`
+        : "";
+      return `<div class="provider-row"><span><strong>${escapeHtml(finding.title)}</strong><br><small class="muted">${escapeHtml(finding.detail)}</small>${evidence}</span><b>${escapeHtml(String(finding.severity).toUpperCase())}</b></div>`;
+    }).join("");
     return `<div class="result-card">
       <div class="result-title"><strong>DLI static URL scan completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
       <div class="result-grid">
@@ -159,7 +162,8 @@
         <span>Risk score</span><strong>${escapeHtml(String(scan.riskScore))}/100</strong>
         <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
         <span>Engine</span><span>${escapeHtml(scan.engine)}</span>
-        <span>Analysis mode</span><span>Offline static heuristics</span>
+        <span>Analysis mode</span><span>Offline static heuristics (no remote fetch)</span>
+        <span>Brand domain check</span><span>${escapeHtml(scan.checks?.brandDomain || "NOT_AVAILABLE")}</span>
         <span>Confidence</span><span>Limited</span>
       </div>
       <h3>Findings</h3>
@@ -197,7 +201,7 @@
         });
         clearTimeout(timeout);
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok || payload.engine !== "DLI_STATIC_HEURISTIC") {
+        if (!response.ok || !["DLI_STATIC_HEURISTIC", "DLI_STATIC_HEURISTIC_V2"].includes(payload.engine)) {
           throw new Error(payload.error || "DLI scan engine unavailable");
         }
         output.innerHTML = resultMarkup(item, payload);
