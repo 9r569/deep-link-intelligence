@@ -1,6 +1,7 @@
 import { domainToASCII } from "node:url";
 import { isIP } from "node:net";
-import { connect as netConnect, createServer, type Server, type Socket } from "node:net";
+import { createServer as createHttpServer, type Server } from "node:http";
+import { connect as netConnect, type Socket } from "node:net";
 import { resolvePublicHost, type DnsResolver, type ResolvedAddress } from "./dns-validation";
 
 export interface ConnectTarget {
@@ -124,7 +125,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
     throw new Error("connectTimeoutMs must be between 100 and 30000.");
   }
 
-  const server = createServer((request, response) => {
+  const server = createHttpServer((request, response) => {
     response.writeHead(405, {
       "Connection": "close",
       "Content-Length": "0"
