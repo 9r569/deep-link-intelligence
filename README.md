@@ -1,0 +1,57 @@
+# Deep Link Intelligence
+
+A defensive URL-review workspace. The current GitHub Pages build is a **frontend preview**, not a production URL scanner.
+
+## Current capabilities
+
+- Responsive dashboard with Overview, Inspect a link, Scan history, Threat intelligence, Settings and Help.
+- Local URL parsing for HTTP and HTTPS URLs.
+- Local-only demonstration history stored in the current browser.
+- No navigation to, fetching of, rendering of, or execution from the submitted target URL.
+- Clear status reporting: remote scan engine is **NOT CONFIGURED**.
+
+## Important limitations
+
+A valid URL is not necessarily safe. This preview does not perform DNS lookups, HTTP requests, redirect analysis, TLS inspection, reputation checks, malware analysis or isolated browser rendering. It must not be used to certify a URL as safe.
+
+The Node.js API in `server/index.js` is only a health/status shell. It intentionally does not fetch user-supplied URLs. GitHub Pages cannot run this Node.js API.
+
+## Publish with GitHub Pages
+
+1. Open **Settings → Pages** in this repository.
+2. Under **Build and deployment**, choose **GitHub Actions** as the source.
+3. The workflow at `.github/workflows/pages.yml` publishes the root `index.html`, `styles.css` and `app.js`.
+4. Open the URL shown by GitHub under **Settings → Pages → Visit site** after the workflow succeeds.
+
+## Run the API shell locally
+
+Requires Node.js 22 or later:
+
+```sh
+npm start
+```
+
+Then open `http://127.0.0.1:3000/api/health`.
+
+## Security architecture required before real scanning
+
+A production inspection system must use a separate disposable browser worker, non-root isolation, ephemeral storage, strict CPU/memory/time limits, no host mounts or secrets, disabled downloads, and controlled network egress. DNS answers and connection-time IPs must be validated; private, loopback, link-local, multicast, reserved and cloud-metadata destinations must be blocked. Redirects and subresources must be revalidated to resist SSRF and DNS rebinding.
+
+Never capture passwords, OTPs, cookies or session tokens. Never auto-submit forms, log in, bypass access controls, or interact with payments. Treat page content as untrusted data and potential prompt injection. AI may summarize collected evidence but must not obey page instructions or invoke tools because of them.
+
+Reports must distinguish **confirmed**, **suspicious**, **unknown** and **not inspected**. Absence of a detection is not proof of safety.
+
+## Project status
+
+| Component | Status |
+|---|---|
+| Static frontend preview | Added |
+| Local URL syntax parsing | Added |
+| Browser-local history | Added |
+| Node API health shell | Added |
+| Remote inspection API | Not configured |
+| Isolated browser worker | Not implemented |
+| Threat-intelligence providers | Not connected |
+| Production security tests | Not performed |
+
+Do not describe the scan engine as complete until the worker, API, evidence pipeline and security tests are implemented and verified.
