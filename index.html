@@ -13,7 +13,20 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <div class="startup-screen" id="startupScreen" role="status" aria-label="Loading Deep Link Intelligence">
+    <div class="startup-brand">
+      <div class="startup-emblem" aria-hidden="true">
+        <span class="startup-emblem-core">DLI</span>
+        <span class="startup-orbit startup-orbit-one"></span>
+        <span class="startup-orbit startup-orbit-two"></span>
+        <span class="startup-orbit-dot"></span>
+      </div>
+      <div class="startup-wordmark">DEEP LINK <span>INTELLIGENCE</span></div>
+      <div class="startup-caption">SECURE URL WORKSPACE</div>
+      <div class="startup-progress"><span></span></div>
+    </div>
+  </div>
+  <div class="app-shell" id="appShell">
     <aside class="sidebar" id="sidebar" aria-label="Main sidebar">
       <a class="brand" href="#overview" data-go="overview" aria-label="Deep Link Intelligence home">
         <span class="brand-mark">D<span>LI</span></span>
