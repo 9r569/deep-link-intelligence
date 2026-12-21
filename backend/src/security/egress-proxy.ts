@@ -148,21 +148,21 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         sendProxyError(client, 403, "Forbidden");
         return;
       }
+      if (client.destroyed) return;
 
-      let upstream: Socket | undefined;
-      let lastError: unknown;
-      for (const address of resolution.addresses) {
-        try {
-          // The connector receives a literal validated address, never a hostname.
-          upstream = await connector(address, parsed.target.port, timeoutMs);
-          break;
-        } catch (error) {
-          lastError = error;
-        }
+      // One connection attempt per CONNECT request. A retry must start a new
+      // request and repeat DNS validation rather than reuse stale answers.
+      const selected = resolution.addresses[0];
+      if (!selected) {
+        sendProxyError(client, 502, "Bad Gateway");
+        return;
       }
 
-      if (!upstream) {
-        void lastError;
+      let upstream: Socket;
+      try {
+        // The connector receives a literal validated address, never a hostname.
+        upstream = await connector(selected, parsed.target.port, timeoutMs);
+      } catch {
         sendProxyError(client, 502, "Bad Gateway");
         return;
       }
@@ -172,12 +172,12 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
         return;
       }
 
-      client.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: DLI-Egress\r\n\r\n");
+      client.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: DLI-Egress\\r\\n\\r\\n");
       if (head.length > 0) upstream.write(head);
 
       upstream.on("error", () => client.destroy());
-      client.on("error", () => upstream?.destroy());
-      client.on("close", () => upstream?.destroy());
+      client.on("error", () => upstream.destroy());
+      client.on("close", () => upstream.destroy());
       upstream.on("close", () => client.destroy());
 
       client.resume();
