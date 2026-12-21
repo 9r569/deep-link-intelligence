@@ -72,6 +72,34 @@ function validateTarget(raw: string): URL {
   return target;
 }
 
+async function readRequestJson(request: Request): Promise<unknown> {
+  if (!request.body) throw new Error("EMPTY_BODY");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > 4096) {
+        await reader.cancel("DLI request body limit reached");
+        throw new Error("PAYLOAD_TOO_LARGE");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(joined));
+}
+
 async function readBoundedBody(response: Response): Promise<{ bytes: number; truncated: boolean }> {
   if (!response.body) return { bytes: 0, truncated: false };
 
@@ -208,8 +236,11 @@ export default {
 
     let body: unknown;
     try {
-      body = await request.json();
-    } catch {
+      body = await readRequestJson(request);
+    } catch (error) {
+      if (error instanceof Error && error.message === "PAYLOAD_TOO_LARGE") {
+        return json({ error: "PAYLOAD_TOO_LARGE" }, 413);
+      }
       return json({ error: "INVALID_JSON" }, 400);
     }
 
