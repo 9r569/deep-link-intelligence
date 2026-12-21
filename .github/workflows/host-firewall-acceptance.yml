@@ -1,0 +1,48 @@
+name: Linux host firewall acceptance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-firewall-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  disposable-linux-host:
+    name: Disposable Linux Docker host acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install bridge firewall tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables
+          sudo modprobe br_netfilter || true
+          nft --version
+          docker info
+
+      - name: Build egress proxy image
+        run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
+
+      - name: Test same-bridge worker-to-proxy policy on this disposable host
+        env:
+          DLI_ALLOW_HOST_FIREWALL_TEST: "1"
+          DLI_PROXY_TEST_IMAGE: dli-egress-proxy:ci
+        run: sudo --preserve-env=DLI_ALLOW_HOST_FIREWALL_TEST,DLI_PROXY_TEST_IMAGE,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT bash deploy/network-tests/host-bridge-firewall-acceptance.sh
+
+      - name: Verify temporary test resources were removed
+        if: always()
+        run: |
+          ! docker network ls --format '{{.Name}}' | grep -E '^dli-host-accept-'
+          ! docker ps -a --format '{{.Names}}' | grep -E '^dli-host-(proxy|peer|worker)-'
+          ! sudo nft list tables bridge | grep -E 'dli_ci_'
