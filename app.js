@@ -436,9 +436,9 @@
       }
     }
 
-    // Keep the branded intro to four seconds. If Render is still waking,
-    // reveal the local workspace instead of holding the user on a loader.
-    window.setTimeout(() => revealWorkspace(apiReady ? "online" : "limited"), 3600);
+    // Keep the branded intro visible for six seconds, including its 380ms fade-out.
+    // If Render is still waking, reveal the local workspace instead of blocking the user.
+    window.setTimeout(() => revealWorkspace(apiReady ? "online" : "limited"), 5620);
     waitForApi();
   }
 })();
