@@ -82,6 +82,18 @@ When the browser worker is added:
 7. Test redirects, subresources, WebSockets and service-worker requests; every
    external connection must pass through the same policy or be blocked.
 
+## Selected host firewall integration
+
+The project has recorded ADR-001 at `docs/adr/ADR-001-host-firewall-engine.md`.
+
+- Keep Docker Engine's stable `iptables` firewall backend for this milestone.
+- Prefer `iptables-nft` and `ip6tables-nft` where the host distribution supports them. This retains Docker's documented `DOCKER-USER` integration while using the nftables kernel framework.
+- Put DLI-owned routed-traffic policy in a separate, idempotently managed chain reached from `DOCKER-USER`. Never modify Docker-owned chains or tables.
+- Do not enable Docker Engine's native nftables backend for this milestone: current Docker documentation marks it experimental.
+- This does not make `DOCKER-USER` sufficient for same-bridge peer isolation. Verify bridge netfilter behavior and enforce bridge-layer policy or revise topology to remove unnecessary peer reachability.
+- Apply equivalent IPv4/IPv6 controls. If IPv6 is not deliberately supported and tested, disable it for these DLI networks and verify there is no IPv6 path.
+- Do not install rules until host discovery, a deployment-specific ruleset, a rollback plan and isolated-host tests are complete.
+
 ## Host firewall gate — still required
 
 Do not apply a generic firewall script to a production host. The exact policy
