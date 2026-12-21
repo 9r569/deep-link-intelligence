@@ -184,26 +184,52 @@
         <div class="result-warning">The DLI scan API did not respond. No security scan result is available.</div>
       </div>`;
     }
-    const verdictLabels = {
-      LOW_RISK: "Low risk indicators",
-      SUSPICIOUS: "Suspicious indicators",
-      HIGH_RISK: "High risk indicators",
-      INVALID: "URL rejected"
-    };
     const findings = Array.isArray(scan.findings) ? scan.findings : [];
+    const assessment = scan.riskAssessment || { score: scan.riskScore, level: "UNSCORABLE", label: "Risk assessment unavailable", breakdown: [], topFactors: [] };
+    const report = scan.report || {};
+    const scoreText = assessment.score === null || assessment.score === undefined ? "N/A" : String(assessment.score) + "/100";
+    const riskLevel = String(assessment.level || "UNSCORABLE").toLowerCase();
+    const breakdownMarkup = (Array.isArray(assessment.breakdown) ? assessment.breakdown : []).map(part => {
+      const value = Math.max(0, Math.min(100, Number(part.score) || 0));
+      return `<div class="risk-breakdown-row">
+        <div class="risk-breakdown-label"><strong>${escapeHtml(part.category)}</strong><b>${value}</b></div>
+        <div class="risk-breakdown-track"><span style="width:${value}%"></span></div>
+        <small class="muted">${escapeHtml((Array.isArray(part.findingCodes) ? part.findingCodes : []).join(", "))}</small>
+      </div>`;
+    }).join("") || '<p class="muted">No weighted indicators were recorded.</p>';
     const findingMarkup = findings.map(finding =>
       `<div class="provider-row"><span><strong>${escapeHtml(finding.title)}</strong><br><small class="muted">${escapeHtml(finding.detail)}</small></span><b>${escapeHtml(String(finding.severity).toUpperCase())}</b></div>`
     ).join("");
+    const listMarkup = items => (Array.isArray(items) && items.length)
+      ? `<ul>${items.map(value => `<li>${escapeHtml(value)}</li>`).join("")}</ul>`
+      : '<p class="muted">None recorded.</p>';
+    const coverage = report.coverage || {};
+    const reportEvidence = Array.isArray(report.findingEvidence) ? report.findingEvidence : [];
+    const evidenceMarkup = reportEvidence.map(entry =>
+      `<div class="report-evidence-item"><strong>${escapeHtml(entry.ruleCode)} · ${escapeHtml(entry.title)}</strong><p>${escapeHtml(entry.explanation)}</p></div>`
+    ).join("");
     return `<div class="result-card">
       <div class="result-title"><strong>DLI multi-engine analysis completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
+      <section class="risk-assessment-card risk-${escapeHtml(riskLevel)}" aria-label="Risk assessment">
+        <div class="risk-assessment-main">
+          <div><small>OVERALL RISK SCORE</small><div class="risk-score-value">${escapeHtml(scoreText)}</div></div>
+          <div class="risk-level-label">${escapeHtml(assessment.label || "Assessment unavailable")}</div>
+        </div>
+        <p>${escapeHtml(report.summary?.statement || "This is a limited offline heuristic assessment. A low score does not prove safety.")}</p>
+        <div class="risk-assessment-meta">
+          <span>${findings.length} findings</span>
+          <span>${Number(report.summary?.completedEngines ?? 0)} engines completed</span>
+          <span>Confidence: LIMITED</span>
+        </div>
+      </section>
       <div class="result-grid">
-        <span>Verdict</span><strong>${escapeHtml(verdictLabels[scan.verdict] || "Unknown")}</strong>
-        <span>Risk score</span><strong>${escapeHtml(String(scan.riskScore))}/100</strong>
+        <span>Verdict</span><strong>${escapeHtml(String(scan.verdict || "UNKNOWN").replaceAll("_", " "))}</strong>
         <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
-        <span>Engine</span><span>${escapeHtml(scan.engine)}</span>
         <span>Analysis mode</span><span>Offline multi-engine analysis</span>
-        <span>Confidence</span><span>Limited</span>
+        <span>Scoring model</span><span>${escapeHtml(assessment.model || "Not available")}</span>
       </div>
+      <h3>Risk score breakdown</h3>
+      <div class="risk-breakdown-list">${breakdownMarkup}</div>
       <h3>Analysis engines</h3>
       <div class="engine-card-grid">${(Array.isArray(scan.analysisEngines) ? scan.analysisEngines : []).map(engine => {
         const findingCount = Number(engine.findingCount) || 0;
@@ -219,9 +245,24 @@
           <span class="engine-card-open">View engine details →</span>
         </button>`;
       }).join("") || '<p class="muted">No engine status data was returned for this scan.</p>'}</div>
-      <h3>Findings</h3>
-      <div class="history-table">${findingMarkup}</div>
-      <div class="result-warning"><strong>Important:</strong> This multi-engine run analyses URL syntax, hostname patterns, brand-domain mismatch, credential-related parameter names, redirect-style parameters and encoded URL delimiters. DNS, HTTP, TLS, reputation feeds, malware and browser inspection are not included in this offline mode. A low score does not prove a website is safe.</div>
+      <h3>Findings and rule evidence</h3>
+      <div class="history-table">${findingMarkup || '<p class="muted">No findings were returned.</p>'}</div>
+      <details class="scan-report-details">
+        <summary>Open detailed scan report <span>Report ${escapeHtml(report.version || "unavailable")}</span></summary>
+        <div class="scan-report-content">
+          <div class="report-two-column">
+            <section><h4>Checks performed</h4>${listMarkup(coverage.performed)}</section>
+            <section><h4>Not performed</h4>${listMarkup(coverage.notPerformed)}</section>
+            <section><h4>Not configured</h4>${listMarkup(coverage.notConfigured)}</section>
+            <section><h4>Recommended actions</h4>${listMarkup(report.recommendations)}</section>
+          </div>
+          <h4>Finding evidence</h4>
+          <div class="report-evidence-list">${evidenceMarkup || '<p class="muted">No rule evidence was recorded.</p>'}</div>
+          <h4>Assessment limitations</h4>${listMarkup(report.limitations)}
+          <p class="report-generated">Generated: ${escapeHtml(report.generatedAt ? formatDate(report.generatedAt) : "Unknown")}</p>
+        </div>
+      </details>
+      <div class="result-warning"><strong>Important:</strong> This score is a deterministic heuristic, not a probability of compromise or a safety certification. DLI does not contact, fetch, render or execute the submitted destination in this mode.</div>
     </div>`;
   }
 
