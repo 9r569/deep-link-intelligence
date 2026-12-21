@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { connect as netConnect, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { resolvePublicHost, type DnsResolver, type ResolvedAddress } from "./dns-validation";
+import { resolvePublicHost, type DnsResolver, type DnsValidationResult, type ResolvedAddress } from "./dns-validation";
 
 export interface ConnectTarget {
   hostname: string;
@@ -158,7 +158,7 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
       }
 
       let dnsTimer: ReturnType<typeof setTimeout> | undefined;
-      let resolution;
+      let resolution: DnsValidationResult;
       try {
         resolution = await Promise.race([
           resolvePublicHost(parsed.target.hostname, resolver),
