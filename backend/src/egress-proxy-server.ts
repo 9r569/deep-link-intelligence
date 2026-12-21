@@ -57,7 +57,7 @@ let shuttingDown = false;
 function shutdown(signal: string): void {
   if (shuttingDown) return;
   shuttingDown = true;
-  process.stdout.write(`DLI egress proxy shutting down: ${signal}\\n`);
+  process.stdout.write(`DLI egress proxy shutting down: ${signal}\n`);
 
   // Stop accepting first, then terminate active client/upstream sockets.
   // Closing the client side also aborts any DNS lookup still in progress.
