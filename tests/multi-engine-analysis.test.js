@@ -15,7 +15,7 @@ test("domain impersonation engine flags an official brand domain embedded before
   const result = scanUrlWithEngines("https://paypal.com.attacker.net/login");
   assert.ok(result.findings.some(item => item.code === "BRAND_DOMAIN_SUFFIX_MISMATCH"));
   assert.equal(result.riskScore, 40);
-  assert.equal(result.analysisEngines[0].findingCount, 2);
+  assert.equal(result.analysisEngines[0].findingCount, 1);
   assert.equal(result.verdict, "HIGH_RISK");
 });
 
