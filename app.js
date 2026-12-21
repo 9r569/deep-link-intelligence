@@ -13,6 +13,13 @@
   let historyItems = readHistory();
   let lastMenuFocus = null;
 
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" })
+        .catch(() => showToast("Offline app support could not be enabled in this browser."));
+    }, { once: true });
+  }
+
   function readHistory() {
     try {
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
