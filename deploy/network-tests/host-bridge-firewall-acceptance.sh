@@ -63,25 +63,23 @@ add rule bridge $table forward iifname "$bridge" ether type ip ip saddr $worker_
 NFT
 created_table=1
 
-docker exec "$worker" node -e '
+docker exec -e "DLI_PROXY_IP=$proxy_ip" -e "DLI_PEER_IP=$peer_ip" "$worker" node -e '
 const net=require("node:net");
-function probe(host, port, expected, label) {
-  return new Promise((resolve,reject) => {
+function connect(host,port) {
+  return new Promise(resolve => {
     const socket=net.connect({host,port});
     let done=false;
-    const finish=(ok)=>{if(done)return;done=true;socket.destroy();ok?resolve():reject(new Error(label));};
+    const finish=value=>{if(done)return;done=true;socket.destroy();resolve(value);};
     socket.setTimeout(1500,()=>finish(false));
     socket.once("connect",()=>finish(true));
     socket.once("error",()=>finish(false));
-    setTimeout(()=>{if(!done)finish(false);},1700);
-  }).then(()=>expected?undefined:Promise.reject(new Error(label)))
-    .catch(error=>{if(expected)throw error;});
+  });
 }
 (async()=>{
-  await probe(process.env.DLI_PROXY_IP,3128,true,"Worker cannot reach its assigned proxy.");
-  await probe(process.env.DLI_PEER_IP,3128,false,"Bridge peer isolation failed: worker reached an unrelated peer.");
+  if (!(await connect(process.env.DLI_PROXY_IP,3128))) throw new Error("Worker cannot reach its assigned proxy.");
+  if (await connect(process.env.DLI_PEER_IP,3128)) throw new Error("Bridge peer isolation failed: worker reached an unrelated peer.");
 })().catch(error=>{console.error(error.message);process.exit(1);});
-' -e "DLI_PROXY_IP=$proxy_ip" -e "DLI_PEER_IP=$peer_ip"
+'
 
 # Assert the installed bridge rule has a packet counter, making the kernel
 # enforcement observable rather than relying only on application-level tests.
