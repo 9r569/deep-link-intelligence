@@ -21,6 +21,10 @@ export function buildApp(): FastifyInstance {
   // Per-process abuse control. Production deployments with multiple API
   // replicas must additionally enforce a shared edge/gateway rate limit.
   const validationRateBuckets = new Map<string, RateLimitBucket>();
+  const allowedOrigins = new Set(
+    (process.env.DLI_ALLOWED_ORIGINS || "https://9r569.github.io")
+      .split(",").map((origin) => origin.trim()).filter(Boolean)
+  );
   let validationRequestCount = 0;
   const app = Fastify({
     logger: {
@@ -38,6 +42,25 @@ export function buildApp(): FastifyInstance {
     bodyLimit: 64 * 1024,
     requestTimeout: 15_000,
     trustProxy: false
+  });
+
+  // Explicit origin allowlist for the static frontend. Never reflect arbitrary origins.
+  app.addHook("onRequest", async (request, reply) => {
+    const origin = request.headers.origin;
+    if (origin && allowedOrigins.has(origin)) {
+      reply
+        .header("Access-Control-Allow-Origin", origin)
+        .header("Vary", "Origin")
+        .header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        .header("Access-Control-Allow-Headers", "Content-Type")
+        .header("Access-Control-Max-Age", "600");
+    }
+    if (request.method === "OPTIONS") {
+      if (!origin || !allowedOrigins.has(origin)) {
+        return reply.code(403).send({ error: "ORIGIN_NOT_ALLOWED" });
+      }
+      return reply.code(204).send();
+    }
   });
 
   // This Fastify application owns its database pool lifecycle.
