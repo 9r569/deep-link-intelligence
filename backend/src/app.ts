@@ -199,13 +199,13 @@ export function buildApp(): FastifyInstance {
       "Request failed"
     );
 
-    const clientErrors: Record<number, { code: string; message: string }> = {
-      400: { code: "BAD_REQUEST", message: "The request is invalid." },
-      413: { code: "PAYLOAD_TOO_LARGE", message: "The request body is too large." },
-      415: { code: "UNSUPPORTED_MEDIA_TYPE", message: "The request content type is not supported." }
+    const clientErrors: Record<number, { error: string; message: string }> = {
+      400: { error: "BAD_REQUEST", message: "The request is invalid." },
+      413: { error: "PAYLOAD_TOO_LARGE", message: "The request body is too large." },
+      415: { error: "UNSUPPORTED_MEDIA_TYPE", message: "The request content type is not supported." }
     };
     const safeClientError = clientErrors[statusCode] ?? {
-      code: "CLIENT_ERROR",
+      error: "CLIENT_ERROR",
       message: "The request could not be accepted."
     };
 
