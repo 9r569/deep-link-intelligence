@@ -2,8 +2,9 @@
 set -euo pipefail
 
 image="${DLI_PROXY_TEST_IMAGE:-dli-egress-proxy:ci}"
-network="dli-worker-isolation-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-${BASHPID}"
-proxy="dli-worker-isolation-proxy-${GITHUB_RUN_ID:-local}-${BASHPID}"
+suffix="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-${BASHPID}"
+network="dli-worker-isolation-${suffix}"
+proxy="dli-worker-isolation-proxy-${suffix}"
 
 cleanup() {
   docker rm -f "$proxy" >/dev/null 2>&1 || true
@@ -12,7 +13,9 @@ cleanup() {
 trap cleanup EXIT
 
 docker network create --driver bridge --internal "$network" >/dev/null
-docker run -d --name "$proxy" --network "$network" --network-alias dli-proxy "$image" >/dev/null
+docker run -d --name "$proxy" --network "$network" "$image" >/dev/null
+proxy_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$proxy")"
+test -n "$proxy_ip"
 
 ready=0
 for attempt in {1..20}; do
@@ -28,9 +31,13 @@ for attempt in {1..20}; do
 done
 test "$ready" -eq 1
 
-docker run --rm --network "$network" --entrypoint node "$image" -e '
+docker run --rm --network "$network" --dns 127.0.0.1 --entrypoint node \
+  -e "DLI_PROXY_IP=$proxy_ip" "$image" -e '
 const net = require("node:net");
-function connect(host, port, timeoutMs = 2500) {
+const dns = require("node:dns/promises");
+const dgram = require("node:dgram");
+
+function connect(host, port, timeoutMs = 1500) {
   return new Promise((resolve) => {
     const socket = net.connect({ host, port });
     const finish = (result) => { socket.destroy(); resolve(result); };
@@ -39,15 +46,57 @@ function connect(host, port, timeoutMs = 2500) {
     socket.once("error", () => finish(false));
   });
 }
+
+function udpNoResponse(host, port, payload, timeoutMs = 1200) {
+  return new Promise((resolve, reject) => {
+    const socket = dgram.createSocket("udp4");
+    const timer = setTimeout(() => { socket.close(); resolve(true); }, timeoutMs);
+    socket.once("message", () => {
+      clearTimeout(timer);
+      socket.close();
+      resolve(false);
+    });
+    socket.once("error", (error) => {
+      clearTimeout(timer);
+      socket.close();
+      if (error.code === "ENETUNREACH" || error.code === "EHOSTUNREACH") resolve(true);
+      else reject(error);
+    });
+    socket.send(payload, port, host, (error) => {
+      if (error) {
+        clearTimeout(timer);
+        socket.close();
+        resolve(true);
+      }
+    });
+  });
+}
+
 (async () => {
-  if (!(await connect("dli-proxy", 3128))) {
-    throw new Error("Worker cannot reach the internal egress-proxy listener.");
+  if (!(await connect(process.env.DLI_PROXY_IP, 3128))) {
+    throw new Error("Worker cannot reach the private egress-proxy listener.");
   }
-  if (await connect("1.1.1.1", 443)) {
-    throw new Error("Worker unexpectedly reached public IPv4 directly.");
+  for (const [host, port, label] of [
+    ["1.1.1.1", 443, "public IPv4 TCP"],
+    ["2606:4700:4700::1111", 443, "public IPv6 TCP"],
+    ["1.1.1.1", 53, "external DNS TCP"],
+    ["169.254.169.254", 80, "cloud metadata TCP"],
+    ["10.0.0.1", 80, "private IPv4 TCP"]
+  ]) {
+    if (await connect(host, port)) throw new Error("Worker bypassed proxy via " + label + ".");
   }
-  if (await connect("2606:4700:4700::1111", 443)) {
-    throw new Error("Worker unexpectedly reached public IPv6 directly.");
+  try {
+    await dns.lookup("example.com");
+    throw new Error("Worker unexpectedly resolved a public hostname directly.");
+  } catch (error) {
+    if (error.message === "Worker unexpectedly resolved a public hostname directly.") throw error;
+  }
+  const dnsPacket = Buffer.from([0x12,0x34,0x01,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x07,0x65,0x78,0x61,0x6d,0x70,0x6c,0x65,0x03,0x63,0x6f,0x6d,0x00,0x00,0x01,0x00,0x01]);
+  if (!(await udpNoResponse("1.1.1.1", 53, dnsPacket))) {
+    throw new Error("Worker received a response from an external UDP DNS resolver.");
+  }
+  if (!(await udpNoResponse("1.1.1.1", 443, Buffer.from([0xc0,0x00,0x00,0x01])))) {
+    throw new Error("Worker received a response from a direct UDP/QUIC destination.");
   }
 })().catch((error) => { console.error(error.message); process.exit(1); });
 '
