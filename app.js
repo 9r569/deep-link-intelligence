@@ -353,4 +353,16 @@
 
   updateDashboard();
   navigate(location.hash.slice(1) || "overview");
+
+  // Brief branded startup reveal; reduced-motion users skip the animation.
+  const startupScreen = $("#startupScreen");
+  if (startupScreen) {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const revealDelay = prefersReducedMotion ? 0 : 1450;
+    window.setTimeout(() => {
+      startupScreen.classList.add("startup-screen-hidden");
+      document.body.classList.add("app-ready");
+      window.setTimeout(() => startupScreen.remove(), prefersReducedMotion ? 0 : 420);
+    }, revealDelay);
+  }
 })();
