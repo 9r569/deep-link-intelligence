@@ -49,6 +49,12 @@ Never capture passwords, OTPs, cookies or session tokens. Never auto-submit form
 
 Reports must distinguish **confirmed**, **suspicious**, **unknown** and **not inspected**. Absence of a detection is not proof of safety.
 
+## Egress proxy milestone
+
+A prototype HTTPS CONNECT proxy now exists in `backend/src/security/egress-proxy.ts`. It validates the full DNS answer set, connects only to a selected literal validated IP, permits TCP/443 only, rejects ordinary HTTP proxy requests, and leaves TLS end-to-end. See `backend/src/security/EGRESS-PROXY.md`. Its automated tests use fake DNS and an injected upstream stream; they do not contact arbitrary destinations.
+
+This is not yet a deployed security boundary: the proxy is not connected to a browser worker, is not isolated by a network namespace/firewall, has no quotas or worker authentication, and does not support plain HTTP destinations. Remote fetching remains disabled.
+
 ## Project status
 
 | Component | Status |
@@ -57,9 +63,14 @@ Reports must distinguish **confirmed**, **suspicious**, **unknown** and **not in
 | Local URL syntax parsing | Added |
 | Browser-local history | Added |
 | Fastify + TypeScript API foundation | Added |
-| Remote inspection API | Not configured |
+| URL syntax validation | Implemented and tested |
+| DNS answer validation | Implemented and tested |
+| Node.js pinned lookup helper | Implemented and tested |
+| HTTPS CONNECT egress proxy | Prototype added; CI verification pending |
+| Worker network isolation / firewall | Not implemented |
+| Database provisioned and integrated | Not configured |
 | Isolated browser worker | Not implemented |
 | Threat-intelligence providers | Not connected |
 | Production security tests | Not performed |
 
-Do not describe the scan engine as complete until the worker, API, evidence pipeline and security tests are implemented and verified.
+Do not describe the scan engine as complete until the worker, network isolation, API, evidence pipeline and security tests are implemented and verified.
