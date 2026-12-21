@@ -29,7 +29,7 @@ export interface MultiEngineScanResult extends UrlScanResult {
       statement: string;
     };
     coverage: { performed: string[]; notPerformed: string[]; notConfigured: string[] };
-    findingEvidence: Array<{ ruleCode: string; severity: string; title: string; explanation: string }>;
+    findingEvidence: Array<{ ruleCode: string; engineId: string; severity: string; title: string; explanation: string }>;
     recommendations: string[];
     limitations: string[];
   };
@@ -212,6 +212,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   const validation = validateSubmittedUrl(input);
   const raw = typeof input === "string" ? input.trim() : "";
   const extraFindings: ScanFinding[] = [];
+  const findingEngineByCode = new Map<string, string>();
   const executions: EngineExecution[] = [{
     id: "static-url-rules",
     name: "Static URL Heuristic Engine",
@@ -234,6 +235,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
 
     const results = detector.run(raw, validation.hostname);
     extraFindings.push(...results);
+    for (const item of results) findingEngineByCode.set(item.code, detector.id);
     executions.push({
       id: detector.id,
       name: detector.name,
@@ -272,7 +274,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   const completedEngines = executions.filter((item) => item.status === "COMPLETED").length;
   const skippedEngines = executions.filter((item) => item.status !== "COMPLETED").length;
   const performed = [
-    "URL syntax and hostname validation",
+    validation.ok ? "URL syntax and hostname validation — passed" : "URL syntax validation — failed",
     ...executions.filter((item) => item.status === "COMPLETED")
       .map((item) => item.name + " — completed; " + item.findingCount + " findings")
   ];
@@ -321,6 +323,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
       },
       findingEvidence: findings.map((item) => ({
         ruleCode: item.code,
+        engineId: findingEngineByCode.get(item.code) || "static-url-rules",
         severity: item.severity,
         title: item.title,
         explanation: item.detail
