@@ -23,15 +23,23 @@ The Node.js API in `server/index.js` is only a health/status shell. It intention
 3. The workflow at `.github/workflows/pages.yml` publishes the root `index.html`, `styles.css` and `app.js`.
 4. Open the URL shown by GitHub under **Settings → Pages → Visit site** after the workflow succeeds.
 
-## Run the API shell locally
+## Run the API locally
 
 Requires Node.js 22 or later:
 
 ```sh
+npm install
+npm run dev
+```
+
+Or build and start the compiled API:
+
+```sh
+npm run build
 npm start
 ```
 
-Then open `http://127.0.0.1:3000/api/health`.
+The health endpoint is available at `http://127.0.0.1:3000/api/health`. The API currently reports the database and scan engine as `NOT_CONFIGURED`; it does not fetch submitted URLs.
 
 ## Security architecture required before real scanning
 
@@ -48,7 +56,7 @@ Reports must distinguish **confirmed**, **suspicious**, **unknown** and **not in
 | Static frontend preview | Added |
 | Local URL syntax parsing | Added |
 | Browser-local history | Added |
-| Node API health shell | Added |
+| Fastify + TypeScript API foundation | Added |
 | Remote inspection API | Not configured |
 | Isolated browser worker | Not implemented |
 | Threat-intelligence providers | Not connected |
