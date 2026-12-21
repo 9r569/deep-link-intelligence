@@ -2,9 +2,12 @@
 
 ## Status
 
-This milestone adds a Docker network topology and a hardened container image for
-the egress proxy. It does **not** yet deploy a browser worker or establish a
-production host-firewall policy. Remote fetching must remain disabled.
+This milestone provides a Docker network topology and a hardened egress-proxy
+container profile. The proxy now has deterministic, configurable IPv4 addresses
+so a host-specific firewall policy can refer to exact network boundaries.
+
+It does **not** deploy a browser worker, install host firewall rules, or prove
+runtime network isolation. Remote fetching must remain disabled.
 
 ## Network topology
 
@@ -27,6 +30,18 @@ Compose file: `compose.egress.yml`.
 - The proxy attaches to both `worker_internal` and `proxy_egress`.
 - The proxy port is exposed only inside Compose; there is no host `ports:`
   publication.
+- The proxy uses explicit static IPv4 addresses. Defaults are:
+  - Worker network: `172.30.240.0/28`
+  - Proxy address on worker network: `172.30.240.2`
+  - Proxy egress network: `172.30.241.0/28`
+  - Proxy address on egress network: `172.30.241.2`
+- These are example defaults, **not universally safe allocations**. Before
+  deployment, check the host routes, VPN routes, LAN, cloud VPC and all existing
+  Docker networks for overlap. Override them through the corresponding
+  `DLI_WORKER_SUBNET`, `DLI_PROXY_INTERNAL_IP`,
+  `DLI_PROXY_EGRESS_SUBNET` and `DLI_PROXY_EGRESS_IP` variables if needed.
+  Keep each static address inside its subnet and outside Docker's gateway
+  address; validate the resolved Compose configuration before startup.
 - The proxy image runs as the unprivileged `node` user, read-only root
   filesystem, a small no-exec temporary filesystem, dropped Linux capabilities,
   no-new-privileges, and bounded CPU, memory and PID settings.
@@ -69,29 +84,41 @@ When the browser worker is added:
 
 ## Host firewall gate — still required
 
-Docker Compose network membership alone is not a complete host firewall.
-Before any real URL fetching is enabled, deployment must apply and test a
-host-level default-deny forwarding policy that:
+Do not apply a generic firewall script to a production host. The exact policy
+must be generated and reviewed for the actual host after collecting:
 
-- permits worker subnet -> proxy private listener only;
-- denies worker subnet -> every other destination and protocol;
-- permits proxy egress only to approved public TCP/443 destinations;
-- denies proxy egress to loopback, RFC1918, carrier-grade NAT, link-local,
+- Docker firewall backend and version (iptables-nft, iptables-legacy, or native
+  nftables integration);
+- actual Docker bridge interface names and network IDs;
+- resolved IPv4 and IPv6 network configuration;
+- host routes, VPN routes, cloud/VPC routes and existing firewall ownership;
+- whether bridge netfilter is enabled and how Docker's isolation chains are
+  managed.
+
+The enforcement design must be default-deny for forwarding and must:
+
+- permit worker subnet -> proxy internal address TCP/3128 only;
+- deny worker subnet -> every other destination and protocol;
+- permit proxy egress only to public TCP/443 destinations;
+- deny proxy egress to loopback, RFC1918, carrier-grade NAT, link-local,
   IPv6 unique-local, IPv6 link-local, multicast, reserved, broadcast and cloud
   metadata destinations;
-- denies proxy access to host management ports and other container networks;
-- prevents IPv6 or UDP/QUIC bypass;
-- survives Docker restarts and rule reconciliation without opening a gap.
+- deny proxy access to host management ports and other container networks;
+- prevent IPv6, UDP/QUIC and alternate-interface bypass;
+- preserve established return traffic without allowing new unsolicited flows;
+- remain effective after Docker restarts and network recreation.
 
-The exact rules depend on the deployment host, Docker firewall backend, IPv4/IPv6
-configuration and network CIDRs. Do not apply generic firewall commands blindly
-to a production host. The rules must be reviewed against that host and verified
-with an infrastructure test suite.
+**Important bridge-layer consideration:** traffic between peers on the same
+Linux bridge may not traverse the IPv4/IPv6 inet forward hook in the way routed
+traffic does. A final policy must account for bridge-family forwarding and
+Docker's inter-container communication controls, not just add inet forward
+rules. It must also avoid conflicting with Docker-managed chains. This is why
+host discovery and isolated-host acceptance testing are mandatory.
 
 ## Acceptance tests still outstanding
 
-- Build the proxy image and validate Compose configuration in CI.
-- Start the stack on an isolated test host.
+- Validate Compose interpolation, IPAM subnets and static addresses.
+- Start the stack on an isolated test host and record actual bridge interfaces.
 - Prove a container attached only to `worker_internal` cannot reach public IPv4,
   public IPv6, DNS resolvers, private networks, metadata endpoints or arbitrary
   TCP/UDP ports directly.
@@ -99,7 +126,10 @@ with an infrastructure test suite.
 - Prove the proxy cannot reach private, link-local, loopback or metadata targets,
   even if application-level checks are bypassed.
 - Prove there is no published proxy port and no direct-egress fallback.
-- Repeat tests after container restart and Docker daemon restart.
+- Repeat tests after container restart, network recreation and Docker daemon
+  restart.
+- Verify that the policy does not disrupt unrelated host or Docker workloads.
 
 Until those tests pass, this is a **deployment topology prototype**, not a
-verified network isolation control.
+verified network isolation control. Do not enable remote fetching or create the
+browser worker yet.
