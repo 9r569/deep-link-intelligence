@@ -29,5 +29,6 @@ test("invalid URL report is explicitly unscorable rather than zero-risk", () => 
   assert.equal(result.report.summary.riskLevel, "UNSCORABLE");
   assert.equal(result.report.summary.riskScore, null);
   assert.equal(result.riskAssessment.score, null);
+  assert.equal(result.riskScore, null);
   assert.equal(result.report.coverage.notPerformed[0], "Security analysis was skipped because URL validation failed.");
 });
