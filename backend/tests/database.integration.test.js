@@ -111,6 +111,22 @@ async function main() {
     await client.end();
   }
 
+  const app = buildApp();
+  try {
+    const health = await app.inject({ method: "GET", url: "/api/health" });
+    assert.equal(health.statusCode, 200);
+    assert.equal(health.json().database, "CONFIGURED");
+    assert.equal(health.json().scanEngine, "NOT_CONFIGURED");
+    assert.equal(health.json().remoteFetching, false);
+
+    const readiness = await app.inject({ method: "GET", url: "/api/ready" });
+    assert.equal(readiness.statusCode, 200);
+    assert.equal(readiness.json().dependencies.database, "ok");
+  } finally {
+    await app.close();
+    await pool?.end();
+  }
+
   process.stdout.write("Database migration integration tests passed.\n");
 }
 
