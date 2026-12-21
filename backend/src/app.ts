@@ -49,17 +49,28 @@ export function buildApp(): FastifyInstance {
     });
   });
 
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler((error: unknown, request, reply) => {
     request.log.error({ err: error }, "Request failed");
-    const statusCode = error.statusCode && error.statusCode >= 400 && error.statusCode < 500
-      ? error.statusCode
+
+    const candidateStatus = (
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+    ) ? error.statusCode : 500;
+
+    const statusCode = candidateStatus >= 400 && candidateStatus < 500
+      ? candidateStatus
       : 500;
+    const safeClientMessage = error instanceof Error
+      ? error.message
+      : "The request could not be processed.";
 
     return reply.code(statusCode).send({
       error: statusCode === 500 ? "INTERNAL_SERVER_ERROR" : "BAD_REQUEST",
       message: statusCode === 500
         ? "The server could not complete the request."
-        : error.message
+        : safeClientMessage
     });
   });
 
