@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
 import { scanUrl } from "./security/url-scan-engine";
+import { scanUrlLive } from "./security/live-network-scan";
 
 const SERVICE_NAME = "deep-link-intelligence";
 const API_VERSION = "v1";
@@ -20,6 +21,8 @@ export function buildApp(): FastifyInstance {
   // Each Fastify instance owns its pool; closing one app must not close another.
   const pool = createDatabasePool();
   const databaseConfigured = pool !== null;
+  // Live egress remains opt-in until the API/worker network boundary is deployed.
+  const liveScanningEnabled = process.env.DLI_LIVE_SCANNING_ENABLED === "true";
 
   // Per-process abuse control. Production deployments with multiple API
   // replicas must additionally enforce a shared edge/gateway rate limit.
@@ -43,7 +46,7 @@ export function buildApp(): FastifyInstance {
     },
     ajv: { customOptions: { removeAdditional: false } },
     bodyLimit: 64 * 1024,
-    requestTimeout: 15_000,
+    requestTimeout: liveScanningEnabled ? 25_000 : 15_000,
     trustProxy: false
   });
 
@@ -112,7 +115,7 @@ export function buildApp(): FastifyInstance {
     scanEngine: "CONFIGURED",
     scanMode: "STATIC_ONLY",
     database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
-    remoteFetching: false
+    remoteFetching: liveScanningEnabled
   }));
 
   // Readiness: confirms required infrastructure is available.
@@ -141,7 +144,7 @@ export function buildApp(): FastifyInstance {
     }
   });
 
-  // Offline heuristic scan. It never makes outbound requests to the submitted host.
+  // Live network scan is explicitly gated until deployment isolation is ready.
   app.post<{ Body: { url: string } }>("/api/v1/urls/scan", {
     onRequest: async (request, reply) => {
       const now = Date.now();
@@ -177,7 +180,7 @@ export function buildApp(): FastifyInstance {
         properties: { url: { type: "string", minLength: 1, maxLength: 2048 } }
       }
     }
-  }, async (request) => scanUrl(request.body.url));
+  }, async (request) => liveScanningEnabled\n    ? scanUrlLive(request.body.url)\n    : scanUrl(request.body.url));
 
   // Preliminary validation only: this route never resolves DNS or contacts
   // the supplied destination. A valid result is not a safety verdict.
