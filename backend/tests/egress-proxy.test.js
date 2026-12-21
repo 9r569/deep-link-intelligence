@@ -176,3 +176,50 @@ test("rejects unsafe proxy timeout configuration", () => {
   assert.throws(() => createEgressProxyServer({ tunnelIdleTimeoutMs: 500 }));
   assert.throws(() => createEgressProxyServer({ connectTimeoutMs: 60_000 }));
 });
+
+
+test("caps concurrent CONNECT work and rejects excess requests", async () => {
+  let markResolverStarted;
+  const resolverStarted = new Promise((resolve) => { markResolverStarted = resolve; });
+  const server = createEgressProxyServer({
+    maxConcurrentConnects: 1,
+    dnsTimeoutMs: 5_000,
+    resolver: async () => {
+      markResolverStarted();
+      return new Promise(() => {});
+    },
+    connector: async () => {
+      throw new Error("Connector must not run while DNS is pending.");
+    }
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const first = http.request({
+    host: "127.0.0.1", port: address.port, method: "CONNECT", path: "first.example:443"
+  });
+  first.on("error", () => {});
+  first.end();
+  await resolverStarted;
+
+  const secondStatus = await new Promise((resolve, reject) => {
+    const second = http.request({
+      host: "127.0.0.1", port: address.port, method: "CONNECT", path: "second.example:443"
+    });
+    second.once("connect", (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode);
+    });
+    second.once("error", reject);
+    second.end();
+  });
+
+  assert.equal(secondStatus, 503);
+  first.destroy();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("rejects unsafe concurrent CONNECT limits", () => {
+  assert.throws(() => createEgressProxyServer({ maxConcurrentConnects: 0 }));
+  assert.throws(() => createEgressProxyServer({ maxConcurrentConnects: 4097 }));
+});
