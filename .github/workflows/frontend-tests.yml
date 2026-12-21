@@ -29,3 +29,5 @@ jobs:
         run: docker compose -f compose.egress.yml config --quiet
       - name: Build hardened egress proxy image
         run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
+      - name: Validate read-only host discovery script syntax
+        run: bash -n deploy/firewall/inspect-host.sh
