@@ -125,3 +125,28 @@ test("validation rate limit cannot be bypassed with spoofed forwarded IP headers
   }
 });
 
+
+test("validation rate-limit identity storage is capped under many client addresses", async () => {
+  const app = buildApp();
+  try {
+    let lastResponse;
+    for (let index = 0; index < 5001; index += 1) {
+      const secondOctet = 16 + Math.floor(index / 65536);
+      const thirdOctet = Math.floor((index % 65536) / 256);
+      const fourthOctet = index % 256;
+      const remoteAddress = `172.${secondOctet}.${thirdOctet}.${fourthOctet}`;
+      lastResponse = await app.inject({
+        method: "POST",
+        url: "/api/v1/urls/validate",
+        remoteAddress,
+        payload: { url: "https://example.com" }
+      });
+    }
+
+    assert.equal(lastResponse.statusCode, 503);
+    assert.equal(lastResponse.json().error, "RATE_LIMIT_CAPACITY");
+    assert.equal(lastResponse.headers["retry-after"], "60");
+  } finally {
+    await app.close();
+  }
+});
