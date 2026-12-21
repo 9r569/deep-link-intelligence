@@ -57,3 +57,54 @@ test("URL validation endpoint rejects unexpected request properties", async () =
     await app.close();
   }
 });
+
+
+test("URL validation endpoint rate-limits repeated requests per client IP", async () => {
+  const app = buildApp();
+  try {
+    for (let index = 0; index < 30; index += 1) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/urls/validate",
+        payload: { url: "https://example.com" }
+      });
+      assert.equal(response.statusCode, 200, `request ${index + 1} should be allowed`);
+    }
+
+    const limited = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/validate",
+      payload: { url: "https://example.com" }
+    });
+    assert.equal(limited.statusCode, 429);
+    assert.equal(limited.json().error, "RATE_LIMITED");
+    assert.ok(Number(limited.headers["retry-after"]) >= 1);
+  } finally {
+    await app.close();
+  }
+});
+
+test("URL validation rate limit does not trust spoofed forwarded IP headers", async () => {
+  const app = buildApp();
+  try {
+    for (let index = 0; index < 30; index += 1) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/urls/validate",
+        headers: { "x-forwarded-for": `198.51.100.${index + 1}` },
+        payload: { url: "https://example.com" }
+      });
+      assert.equal(response.statusCode, 200);
+    }
+
+    const limited = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/validate",
+      headers: { "x-forwarded-for": "203.0.113.99" },
+      payload: { url: "https://example.com" }
+    });
+    assert.equal(limited.statusCode, 429);
+  } finally {
+    await app.close();
+  }
+});
