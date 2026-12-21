@@ -373,6 +373,7 @@
     const startupContinue = $("#startupContinue");
     const startedAt = Date.now();
     let startupFinished = false;
+    let apiReady = false;
 
     function revealWorkspace(mode) {
       if (startupFinished) return;
@@ -385,12 +386,9 @@
           ? "Connection established. Preparing your workspace..."
           : "The API is still unavailable. You can use local workspace features and retry later.";
       }
-      const finish = () => {
-        startupScreen.classList.add("startup-screen-hidden");
-        document.body.classList.add("app-ready");
-        window.setTimeout(() => startupScreen.remove(), 420);
-      };
-      window.setTimeout(finish, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
+      startupScreen.classList.add("startup-screen-hidden");
+      document.body.classList.add("app-ready");
+      window.setTimeout(() => startupScreen.remove(), 420);
     }
 
     if (startupRetry) {
@@ -413,7 +411,9 @@
           });
           const payload = await response.json().catch(() => ({}));
           if (response.ok && payload.status === "ok") {
-            revealWorkspace("online");
+            apiReady = true;
+            if (startupStatus) startupStatus.textContent = "DLI services connected";
+            if (startupDetail) startupDetail.textContent = "Connection established. Finishing startup animation...";
             return;
           }
           throw new Error("API health check returned an unavailable status.");
@@ -436,6 +436,9 @@
       }
     }
 
+    // Keep the branded intro to four seconds. If Render is still waking,
+    // reveal the local workspace instead of holding the user on a loader.
+    window.setTimeout(() => revealWorkspace(apiReady ? "online" : "limited"), 3600);
     waitForApi();
   }
 })();
