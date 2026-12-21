@@ -85,7 +85,7 @@ export function validateSubmittedUrl(input: unknown): UrlValidationResult {
 
   // Do not expose or persist path values, query parameters, or fragments.
   const redactedPath = parsed.pathname === "/" ? "" : "/[path-redacted]";
-  const redactedUrl = \`\${parsed.origin}\${redactedPath}\`;
+  const redactedUrl = parsed.origin + redactedPath;
 
   return {
     ok: true,
