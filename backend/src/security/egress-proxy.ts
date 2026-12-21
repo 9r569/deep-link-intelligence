@@ -175,15 +175,24 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
     let clientClosed = false;
     let processingComplete = false;
     let released = false;
+    const dnsAbortController = new AbortController();
     const releaseSlotIfFinished = () => {
       if (released || !clientClosed || !processingComplete) return;
       released = true;
       activeConnects = Math.max(0, activeConnects - 1);
     };
+    const abortPendingDns = () => {
+      if (!processingComplete) dnsAbortController.abort();
+    };
     client.once("close", () => {
       clientClosed = true;
+      abortPendingDns();
       releaseSlotIfFinished();
     });
+    // A peer may half-close or reset its socket before Node emits close.
+    // Cancel DNS immediately while the CONNECT request is still being prepared.
+    client.once("end", abortPendingDns);
+    client.once("error", abortPendingDns);
     client.pause();
 
     void (async () => {
@@ -198,9 +207,12 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
       let resolution: DnsValidationResult;
       try {
         resolution = await Promise.race([
-          resolvePublicHost(parsed.target.hostname, resolver),
+          resolvePublicHost(parsed.target.hostname, resolver, dnsAbortController.signal),
           new Promise<never>((_, reject) => {
-            dnsTimer = setTimeout(() => reject(new Error("DNS resolution timed out.")), dnsTimeoutMs);
+            dnsTimer = setTimeout(() => {
+              dnsAbortController.abort();
+              reject(new Error("DNS resolution timed out."));
+            }, dnsTimeoutMs);
           })
         ]);
       } catch {

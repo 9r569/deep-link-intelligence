@@ -60,3 +60,29 @@ test("classifies IP literals without making DNS requests", async () => {
   assert.equal(publicResult.ok, true);
   assert.equal(resolverCalled, false);
 });
+
+test("rejects DNS answer sets larger than the configured safety bound", async () => {
+  const result = await resolvePublicHost("large.example", async () =>
+    Array.from({ length: 65 }, (_, index) => ({
+      address: `93.184.216.${index + 1}`,
+      family: 4
+    }))
+  );
+  assert.deepEqual(result, { ok: false, code: "too_many_dns_answers" });
+});
+
+test("passes an abort signal to the resolver", async () => {
+  const controller = new AbortController();
+  let receivedSignal;
+  const result = await resolvePublicHost(
+    "example.com",
+    async (_hostname, _options, signal) => {
+      receivedSignal = signal;
+      return [{ address: "93.184.216.34", family: 4 }];
+    },
+    controller.signal
+  );
+  assert.equal(result.ok, true);
+  assert.equal(receivedSignal, controller.signal);
+});
+

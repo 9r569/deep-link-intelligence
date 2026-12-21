@@ -4,6 +4,28 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { PassThrough } = require("node:stream");
+
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+function trackServerSockets(server) {
+  const sockets = new Set();
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
+  });
+  return async () => {
+    for (const socket of sockets) socket.destroy();
+    await new Promise((resolve) => server.close(resolve));
+  };
+}
 const {
   createEgressProxyServer,
   parseConnectAuthority
@@ -138,37 +160,48 @@ test("rejects non-CONNECT HTTP requests rather than acting as an open proxy", as
 });
 
 
-test("bounds DNS resolution time and fails closed without opening an upstream socket", async () => {
+test("DNS timeout cancels outstanding resolver work and fails closed", { timeout: 10_000 }, async () => {
   let connectorCalled = false;
+  let resolverCancelled = false;
   const server = createEgressProxyServer({
     dnsTimeoutMs: 100,
-    resolver: async () => new Promise(() => {}),
+    resolver: async (_hostname, _options, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => {
+        resolverCancelled = true;
+        reject(new Error("DNS query cancelled"));
+      }, { once: true });
+    }),
     connector: async () => {
       connectorCalled = true;
       return new PassThrough();
     }
   });
+  const closeServer = trackServerSockets(server);
 
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  const result = await new Promise((resolve, reject) => {
-    const request = http.request({
-      host: "127.0.0.1",
-      port: address.port,
-      method: "CONNECT",
-      path: "slow-dns.example:443"
-    });
-    request.once("connect", (res, socket) => {
-      socket.destroy();
-      resolve(res.statusCode);
-    });
-    request.once("error", reject);
-    request.end();
-  });
+  try {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const result = await withTimeout(new Promise((resolve, reject) => {
+      const request = http.request({
+        host: "127.0.0.1",
+        port: address.port,
+        method: "CONNECT",
+        path: "slow-dns.example:443"
+      });
+      request.once("connect", (res, socket) => {
+        socket.destroy();
+        resolve(res.statusCode);
+      });
+      request.once("error", reject);
+      request.end();
+    }), 3_000, "Timed out waiting for proxy DNS timeout response.");
 
-  assert.equal(result, 502);
-  assert.equal(connectorCalled, false);
-  await new Promise((resolve) => server.close(resolve));
+    assert.equal(result, 502);
+    assert.equal(resolverCancelled, true);
+    assert.equal(connectorCalled, false);
+  } finally {
+    await closeServer();
+  }
 });
 
 test("rejects unsafe proxy timeout configuration", () => {
@@ -178,49 +211,67 @@ test("rejects unsafe proxy timeout configuration", () => {
 });
 
 
-test("caps concurrent CONNECT work and rejects excess requests", async () => {
+test("client disconnect cancels pending DNS and releases CONNECT capacity", { timeout: 10_000 }, async () => {
   let markResolverStarted;
+  let markResolverCancelled;
+  let resolverCancelled = false;
   const resolverStarted = new Promise((resolve) => { markResolverStarted = resolve; });
+  const resolverCancelledPromise = new Promise((resolve) => { markResolverCancelled = resolve; });
   const server = createEgressProxyServer({
     maxConcurrentConnects: 1,
     dnsTimeoutMs: 5_000,
-    resolver: async () => {
-      markResolverStarted();
-      return new Promise(() => {});
+    resolver: async (hostname, _options, signal) => {
+      if (hostname === "first.example") {
+        markResolverStarted();
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => {
+            resolverCancelled = true;
+            markResolverCancelled();
+            reject(new Error("client disconnected"));
+          }, { once: true });
+        });
+      }
+      return [{ address: "93.184.216.34", family: 4 }];
     },
-    connector: async () => {
-      throw new Error("Connector must not run while DNS is pending.");
-    }
+    connector: async () => new PassThrough()
   });
+  const closeServer = trackServerSockets(server);
 
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  const first = http.request({
-    host: "127.0.0.1", port: address.port, method: "CONNECT", path: "first.example:443"
-  });
-  first.on("error", () => {});
-  const firstSocketClosed = new Promise((resolve) => {
-    first.once("socket", (socket) => socket.once("close", resolve));
-  });
-  first.end();
-  await resolverStarted;
-  first.destroy();
-  await firstSocketClosed;
-
-  const secondStatus = await new Promise((resolve, reject) => {
-    const second = http.request({
-      host: "127.0.0.1", port: address.port, method: "CONNECT", path: "second.example:443"
+  try {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const first = http.request({
+      host: "127.0.0.1", port: address.port, method: "CONNECT", path: "first.example:443"
     });
-    second.once("connect", (res, socket) => {
-      socket.destroy();
-      resolve(res.statusCode);
-    });
-    second.once("error", reject);
-    second.end();
-  });
+    first.on("error", () => {});
+    let firstSocket;
+    first.once("socket", (socket) => { firstSocket = socket; });
+    first.end();
+    await withTimeout(resolverStarted, 2_000, "First DNS resolver did not start.");
+    if (!firstSocket) throw new Error("HTTP client socket was not assigned.");
+    const firstSocketClosed = new Promise((resolve) => firstSocket.once("close", resolve));
+    firstSocket.destroy();
+    await withTimeout(firstSocketClosed, 2_000, "First client socket did not close.");
+    await withTimeout(resolverCancelledPromise, 2_000, "Server did not cancel DNS after client disconnect.");
 
-  assert.equal(secondStatus, 503);
-  await new Promise((resolve) => server.close(resolve));
+    assert.equal(resolverCancelled, true);
+
+    const secondStatus = await withTimeout(new Promise((resolve, reject) => {
+      const second = http.request({
+        host: "127.0.0.1", port: address.port, method: "CONNECT", path: "second.example:443"
+      });
+      second.once("connect", (res, socket) => {
+        socket.destroy();
+        resolve(res.statusCode);
+      });
+      second.once("error", reject);
+      second.end();
+    }), 2_000, "Second CONNECT did not receive a response.");
+
+    assert.equal(secondStatus, 200);
+  } finally {
+    await closeServer();
+  }
 });
 
 test("rejects unsafe concurrent CONNECT limits", () => {
