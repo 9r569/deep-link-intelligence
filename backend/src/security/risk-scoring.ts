@@ -24,7 +24,7 @@ function categoryFor(code: string): string {
   if (/CREDENTIAL|PHISH|LOGIN|PASSWORD|SENSITIVE_ACTION/.test(value)) return "Credential and phishing signals";
   if (/REDIRECT/.test(value)) return "Redirect patterns";
   if (/OBFUSCAT|ENCOD|PUNYCODE|IDN/.test(value)) return "URL obfuscation";
-  if (/TOKEN|QUERY_EXPOSURE|SENSITIVE_QUERY/.test(value)) return "Sensitive data exposure";
+  if (/TOKEN|SECRET|QUERY_EXPOSURE|SENSITIVE_QUERY/.test(value)) return "Sensitive data exposure";
   if (/DOWNLOAD|EXECUTABLE|FILE_EXTENSION/.test(value)) return "Download intent";
   if (/APP_SCHEME|CUSTOM_SCHEME/.test(value)) return "Embedded app scheme";
   if (/HTTP|IP_LITERAL|SUBDOMAIN|HOSTNAME/.test(value)) return "Transport and hostname";
