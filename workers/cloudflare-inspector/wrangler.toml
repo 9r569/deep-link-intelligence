@@ -1,0 +1,9 @@
+name = "dli-cloudflare-inspector"
+main = "src/index.ts"
+compatibility_date = "2026-12-21"
+
+[observability]
+enabled = true
+
+# Set the service credential with:
+# npx wrangler secret put DLI_WORKER_TOKEN
