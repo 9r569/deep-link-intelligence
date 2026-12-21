@@ -23,8 +23,10 @@ services:
       EGRESS_PROXY_HOST: 0.0.0.0
       EGRESS_PROXY_PORT: "3128"
     networks:
-      - worker_internal
-      - proxy_egress
+      worker_internal:
+        ipv4_address: ${DLI_PROXY_INTERNAL_IP:-172.30.240.2}
+      proxy_egress:
+        ipv4_address: ${DLI_PROXY_EGRESS_IP:-172.30.241.2}
     healthcheck:
       test:
         - CMD
@@ -38,13 +40,19 @@ services:
 
 networks:
   # Future browser worker attaches ONLY to this internal network.
-  # Docker's internal network mode prevents it from routing directly outside.
+  # Defaults are documentation-friendly examples; verify no overlap on the host.
   worker_internal:
     driver: bridge
     internal: true
+    ipam:
+      config:
+        - subnet: ${DLI_WORKER_SUBNET:-172.30.240.0/28}
 
   # Only the egress proxy attaches here to reach public destinations.
   # Host firewall policy must additionally restrict proxy egress to TCP/443
   # and prevent access to private/special-use/metadata ranges.
   proxy_egress:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${DLI_PROXY_EGRESS_SUBNET:-172.30.241.0/28}
