@@ -159,13 +159,18 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
       return;
     }
     activeConnects += 1;
+    let clientClosed = false;
+    let processingComplete = false;
     let released = false;
-    const releaseSlot = () => {
-      if (released) return;
+    const releaseSlotIfFinished = () => {
+      if (released || !clientClosed || !processingComplete) return;
       released = true;
       activeConnects = Math.max(0, activeConnects - 1);
     };
-    client.once("close", releaseSlot);
+    client.once("close", () => {
+      clientClosed = true;
+      releaseSlotIfFinished();
+    });
     client.pause();
 
     void (async () => {
@@ -242,7 +247,12 @@ export function createEgressProxyServer(options: EgressProxyOptions = {}): Serve
       client.resume();
       client.pipe(upstream);
       upstream.pipe(client);
-    })().catch(() => sendProxyError(client, 502, "Bad Gateway"));
+    })()
+      .catch(() => sendProxyError(client, 502, "Bad Gateway"))
+      .finally(() => {
+        processingComplete = true;
+        releaseSlotIfFinished();
+      });
   });
 
   return server;
