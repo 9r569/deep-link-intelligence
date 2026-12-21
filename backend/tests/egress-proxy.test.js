@@ -247,7 +247,7 @@ test("client disconnect cancels pending DNS and releases CONNECT capacity", { ti
     first.on("error", () => {});
     const firstSocketClosed = new Promise((resolve) => first.once("close", resolve));
     first.once("connect", () => {
-      first.write("CONNECT first.example:443 HTTP/1.1\\r\\nHost: first.example:443\\r\\n\\r\\n");
+      first.write("CONNECT first.example:443 HTTP/1.1\r\nHost: first.example:443\r\n\r\n");
     });
     await withTimeout(resolverStarted, 2_000, "First DNS resolver did not start.");
     first.destroy();
