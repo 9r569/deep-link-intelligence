@@ -71,5 +71,9 @@ jobs:
               process.exit(1);
             }
           '
+      - name: Verify worker internal network blocks direct IPv4 and IPv6 egress
+        run: bash deploy/network-tests/worker-internal-smoke.sh
       - name: Validate read-only host discovery script syntax
         run: bash -n deploy/firewall/inspect-host.sh
+      - name: Validate network isolation smoke test syntax
+        run: bash -n deploy/network-tests/worker-internal-smoke.sh
