@@ -150,3 +150,66 @@ test("validation rate-limit identity storage is capped under many client address
     await app.close();
   }
 });
+
+test("readiness fails closed when PostgreSQL is not configured", async () => {
+  const app = buildApp();
+  try {
+    const response = await app.inject({ method: "GET", url: "/api/ready" });
+    assert.equal(response.statusCode, 503);
+    assert.deepEqual(response.json(), {
+      status: "not_ready",
+      service: "deep-link-intelligence",
+      dependencies: { database: "NOT_CONFIGURED" }
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test("IPv6 client addresses receive independent rate-limit buckets", async () => {
+  const app = buildApp();
+  try {
+    for (let index = 0; index < 31; index += 1) {
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/urls/validate",
+        remoteAddress: "198.51.100.77",
+        payload: { url: "https://example.com" }
+      });
+    }
+
+    const ipv6Response = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/validate",
+      remoteAddress: "2001:db8::77",
+      payload: { url: "https://example.com" }
+    });
+    assert.equal(ipv6Response.statusCode, 200);
+    assert.equal(ipv6Response.json().inspection, "NOT_INSPECTED");
+  } finally {
+    await app.close();
+  }
+});
+
+test("unexpected internal errors never expose exception messages", async () => {
+  const app = buildApp();
+  const secretMarker = "internal-db-password-marker";
+  app.get("/__test/internal-error", async () => {
+    throw new Error(secretMarker);
+  });
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/__test/internal-error"
+    });
+    assert.equal(response.statusCode, 500);
+    assert.deepEqual(response.json(), {
+      error: "INTERNAL_SERVER_ERROR",
+      message: "The server could not complete the request."
+    });
+    assert.equal(response.body.includes(secretMarker), false);
+  } finally {
+    await app.close();
+  }
+});
