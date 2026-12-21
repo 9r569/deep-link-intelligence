@@ -1,0 +1,322 @@
+(() => {
+  "use strict";
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const STORAGE_KEY = "dli.local.history.v2";
+  const THEME_KEY = "dli.workspace.theme.v1";
+  const API_BASE_URL = "";
+  const pages = ["overview", "inspect", "history", "intelligence", "settings", "help"];
+  const sidebar = $("#sidebar");
+  const menuButton = $("#menuButton");
+  const overlay = $("#sidebarOverlay");
+  let historyItems = readHistory();
+  let lastMenuFocus = null;
+
+  function readHistory() {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(value) ? value.slice(0, 50) : [];
+    } catch { return []; }
+  }
+
+  function persistHistory() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(historyItems));
+      return true;
+    } catch {
+      showToast("Browser storage is unavailable. This change may not persist.");
+      return false;
+    }
+  }
+
+  function showToast(message) {
+    const toast = $("#toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  function isMobileDrawer() {
+    return window.matchMedia("(max-width: 720px)").matches;
+  }
+
+  function openMenu() {
+    if (!isMobileDrawer()) return;
+    lastMenuFocus = document.activeElement;
+    sidebar.classList.add("open");
+    overlay.classList.add("visible");
+    document.body.classList.add("drawer-open");
+    menuButton.setAttribute("aria-expanded", "true");
+    menuButton.setAttribute("aria-label", "Close navigation");
+    const firstLink = sidebar.querySelector(".nav-link");
+    if (firstLink) firstLink.focus({ preventScroll: true });
+  }
+
+  function closeMenu({ restoreFocus = true } = {}) {
+    sidebar.classList.remove("open");
+    overlay.classList.remove("visible");
+    document.body.classList.remove("drawer-open");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.setAttribute("aria-label", "Open navigation");
+    if (restoreFocus && isMobileDrawer() && lastMenuFocus) {
+      lastMenuFocus.focus({ preventScroll: true });
+    }
+    lastMenuFocus = null;
+  }
+
+  function setRoute(page) {
+    const nextHash = "#" + page;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState({ page }, "", nextHash);
+    }
+  }
+
+  function navigate(page) {
+    if (!pages.includes(page)) page = "overview";
+    $$(".page").forEach(section => {
+      section.classList.toggle("active", section.id === "page-" + page);
+    });
+    $$(".nav-link[data-page]").forEach(link => {
+      const active = link.dataset.page === page;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    const labels = {
+      overview: "Overview",
+      inspect: "Inspect a link",
+      history: "Scan history",
+      intelligence: "Threat intelligence",
+      settings: "Settings",
+      help: "Help & guidance"
+    };
+    $("#crumb").textContent = labels[page];
+    closeMenu({ restoreFocus: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (page === "history") renderHistory();
+    if (page === "overview") renderRecent();
+  }
+
+  function parseLocalUrl(raw) {
+    let parsed;
+    try { parsed = new URL(String(raw).trim()); }
+    catch { throw new Error("Enter a complete, valid URL such as https://example.com."); }
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new Error("Only HTTP and HTTPS URLs are accepted.");
+    }
+    if (!parsed.hostname || parsed.username || parsed.password) {
+      throw new Error("The URL must contain a hostname and must not contain embedded credentials.");
+    }
+    return parsed;
+  }
+
+  function inspect(raw) {
+    const parsed = parseLocalUrl(raw);
+    const item = {
+      id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+      host: parsed.hostname,
+      protocol: parsed.protocol.slice(0, -1).toUpperCase(),
+      path: parsed.pathname || "/",
+      queryPresent: Boolean(parsed.search),
+      time: new Date().toISOString(),
+      status: "NOT INSPECTED"
+    };
+    historyItems.unshift(item);
+    historyItems = historyItems.slice(0, 50);
+    persistHistory();
+    return item;
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char])
+    );
+  }
+
+  function resultMarkup(item, scan = null) {
+    if (!scan) {
+      return `<div class="result-card">
+        <div class="result-title"><strong>Local URL parsing completed</strong><span class="status-pill warning">SCAN NOT RUN</span></div>
+        <div class="result-warning">The DLI scan API did not respond. No security scan result is available.</div>
+      </div>`;
+    }
+    const verdictLabels = {
+      LOW_RISK: "Low risk indicators",
+      SUSPICIOUS: "Suspicious indicators",
+      HIGH_RISK: "High risk indicators",
+      INVALID: "URL rejected"
+    };
+    const findings = Array.isArray(scan.findings) ? scan.findings : [];
+    const findingMarkup = findings.map(finding =>
+      `<div class="provider-row"><span><strong>${escapeHtml(finding.title)}</strong><br><small class="muted">${escapeHtml(finding.detail)}</small></span><b>${escapeHtml(String(finding.severity).toUpperCase())}</b></div>`
+    ).join("");
+    return `<div class="result-card">
+      <div class="result-title"><strong>DLI static URL scan completed</strong><span class="status-pill warning">LIMITED ANALYSIS</span></div>
+      <div class="result-grid">
+        <span>Verdict</span><strong>${escapeHtml(verdictLabels[scan.verdict] || "Unknown")}</strong>
+        <span>Risk score</span><strong>${escapeHtml(String(scan.riskScore))}/100</strong>
+        <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
+        <span>Engine</span><span>${escapeHtml(scan.engine)}</span>
+        <span>Analysis mode</span><span>Offline static heuristics</span>
+        <span>Confidence</span><span>Limited</span>
+      </div>
+      <h3>Findings</h3>
+      <div class="history-table">${findingMarkup}</div>
+      <div class="result-warning"><strong>Important:</strong> This scan analyses URL structure and hostname patterns only. DNS, HTTP, TLS, redirects, reputation, malware and browser checks were not performed. A low score does not mean the website is safe.</div>
+    </div>`;
+  }
+
+  async function runForm(input, output) {
+    try {
+      const parsed = parseLocalUrl(input.value);
+      const item = {
+        id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+        host: parsed.hostname,
+        protocol: parsed.protocol.slice(0, -1).toUpperCase(),
+        path: "[path-redacted]",
+        queryPresent: Boolean(parsed.search),
+        time: new Date().toISOString(),
+        status: "STATIC SCAN"
+      };
+      historyItems.unshift(item);
+      historyItems = historyItems.slice(0, 50);
+      persistHistory();
+      updateDashboard();
+
+      output.innerHTML = '<div class="helper-line">DLI is analysing URL structure and hostname patterns. The destination website will not be contacted.</div>';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(API_BASE_URL + "/api/v1/urls/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: input.value }),
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.engine !== "DLI_STATIC_HEURISTIC") {
+          throw new Error(payload.error || "DLI scan engine unavailable");
+        }
+        output.innerHTML = resultMarkup(item, payload);
+        showToast("DLI static URL scan completed.");
+      } catch (error) {
+        clearTimeout(timeout);
+        output.innerHTML = resultMarkup(item);
+        showToast("Scan engine unavailable. No scan result was produced.");
+      }
+    } catch (error) {
+      output.innerHTML = `<div class="result-warning">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  function formatDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Unknown date" : date.toLocaleString();
+  }
+
+  function renderRecent() {
+    const target = $("#recentList");
+    if (!historyItems.length) {
+      target.className = "empty-state";
+      target.textContent = "No URL checks yet. Start by reviewing a URL above.";
+      return;
+    }
+    target.className = "history-table";
+    target.innerHTML = historyItems.slice(0, 4).map(item =>
+      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">Static scan</b></div>`
+    ).join("");
+  }
+
+  function renderHistory() {
+    const target = $("#historyList");
+    if (!historyItems.length) {
+      target.className = "empty-state";
+      target.textContent = "No local URL-check history.";
+      return;
+    }
+    target.className = "history-table";
+    target.innerHTML = historyItems.map(item =>
+      `<div class="provider-row"><span><strong>${escapeHtml(item.host)}</strong><br><small class="muted">${escapeHtml(item.protocol)} · ${escapeHtml(formatDate(item.time))}</small></span><b class="muted">Not inspected</b></div>`
+    ).join("");
+  }
+
+  function updateDashboard() {
+    $("#metricTotal").textContent = String(historyItems.length);
+    renderRecent();
+  }
+
+  $("#quickForm").addEventListener("submit", event => {
+    event.preventDefault();
+    $("#inspectUrl").value = $("#quickUrl").value;
+    setRoute("inspect");
+    navigate("inspect");
+    runForm($("#inspectUrl"), $("#inspectionResult"));
+  });
+
+  $("#inspectForm").addEventListener("submit", event => {
+    event.preventDefault();
+    runForm($("#inspectUrl"), $("#inspectionResult"));
+  });
+
+  $$("[data-page]").forEach(link => link.addEventListener("click", event => {
+    event.preventDefault();
+    const page = link.dataset.page;
+    setRoute(page);
+    navigate(page);
+  }));
+
+  $$("[data-go]").forEach(button => button.addEventListener("click", () => {
+    const page = button.dataset.go;
+    setRoute(page);
+    navigate(page);
+  }));
+
+  window.addEventListener("popstate", () => navigate(location.hash.slice(1) || "overview"));
+  menuButton.addEventListener("click", () => {
+    sidebar.classList.contains("open") ? closeMenu() : openMenu();
+  });
+  overlay.addEventListener("click", () => closeMenu());
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && sidebar.classList.contains("open")) {
+      closeMenu();
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (!isMobileDrawer()) closeMenu({ restoreFocus: false });
+  });
+
+  $("#themeButton").addEventListener("click", () => {
+    const dark = document.body.classList.toggle("dark-theme");
+    try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); }
+    catch { showToast("Theme changed, but browser storage is unavailable."); }
+  });
+
+  $("#clearHistory").addEventListener("click", () => {
+    if (!historyItems.length) return showToast("There is no history to clear.");
+    if (!window.confirm("Clear all locally saved URL-check history from this browser?")) return;
+    historyItems = [];
+    persistHistory();
+    renderHistory();
+    updateDashboard();
+    showToast("Local history cleared.");
+  });
+
+  $("#clearData").addEventListener("click", () => {
+    if (!window.confirm("Delete all locally saved URL-check history from this browser?")) return;
+    historyItems = [];
+    persistHistory();
+    updateDashboard();
+    renderHistory();
+    showToast("Local inspection data deleted.");
+  });
+
+  try {
+    if (localStorage.getItem(THEME_KEY) === "dark") document.body.classList.add("dark-theme");
+  } catch { /* Theme preference remains session-only when storage is blocked. */ }
+
+  updateDashboard();
+  navigate(location.hash.slice(1) || "overview");
+})();
