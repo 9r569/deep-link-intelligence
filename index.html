@@ -108,6 +108,16 @@
     </main>
   </div>
   <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="Close navigation" tabindex="-1"></button>
+  <dialog id="statusDetailsDialog" class="status-details-dialog" aria-labelledby="statusDialogTitle">
+    <div class="status-dialog-head">
+      <div><p class="eyebrow">STATUS EXPLANATION</p><h2 id="statusDialogTitle"></h2></div>
+      <button type="button" class="status-dialog-close" aria-label="Close details">×</button>
+    </div>
+    <span id="statusDialogState" class="status-dialog-state"></span>
+    <p id="statusDialogMessage" class="status-dialog-message"></p>
+    <p id="statusDialogMeta" class="status-dialog-meta"></p>
+    <div class="status-dialog-actions"><button type="button" class="primary-button status-dialog-dismiss">Close</button></div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
