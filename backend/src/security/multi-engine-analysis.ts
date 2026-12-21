@@ -1,6 +1,7 @@
 import { scanUrl, type ScanFinding, type UrlScanResult } from "./url-scan-engine";
 import { validateSubmittedUrl } from "./url-validation";
 import { ADVANCED_URL_DETECTORS } from "./advanced-url-detectors";
+import { assessRisk } from "./risk-scoring";
 
 export type EngineState = "COMPLETED" | "SKIPPED_INVALID";
 
@@ -15,6 +16,23 @@ export interface EngineExecution {
 export interface MultiEngineScanResult extends UrlScanResult {
   engineSuite: "DLI_MULTI_ENGINE_V1";
   analysisEngines: EngineExecution[];
+  riskAssessment: ReturnType<typeof assessRisk>;
+  report: {
+    version: "DLI_SCAN_REPORT_V1";
+    generatedAt: string;
+    summary: {
+      riskLevel: ReturnType<typeof assessRisk>["level"];
+      riskScore: number | null;
+      findingCount: number;
+      completedEngines: number;
+      skippedEngines: number;
+      statement: string;
+    };
+    coverage: { performed: string[]; notPerformed: string[]; notConfigured: string[] };
+    findingEvidence: Array<{ ruleCode: string; severity: string; title: string; explanation: string }>;
+    recommendations: string[];
+    limitations: string[];
+  };
 }
 
 type Detector = {
@@ -243,12 +261,37 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
     return true;
   });
 
-  const riskScore = validation.ok
-    ? Math.min(100, findings.reduce((total, item) => total + item.points, 0))
-    : base.riskScore;
+  const riskAssessment = assessRisk(findings, validation.ok);
+  const riskScore = riskAssessment.score ?? 0;
   const verdict = !validation.ok
     ? "INVALID"
-    : riskScore >= 40 ? "HIGH_RISK" : riskScore >= 20 ? "SUSPICIOUS" : "LOW_RISK";
+    : riskAssessment.level === "HIGH" || riskAssessment.level === "CRITICAL"
+      ? "HIGH_RISK"
+      : riskAssessment.level === "MEDIUM" ? "SUSPICIOUS" : "LOW_RISK";
+
+  const completedEngines = executions.filter((item) => item.status === "COMPLETED").length;
+  const skippedEngines = executions.filter((item) => item.status !== "COMPLETED").length;
+  const performed = [
+    "URL syntax and hostname validation",
+    ...executions.filter((item) => item.status === "COMPLETED")
+      .map((item) => item.name + " — completed; " + item.findingCount + " findings")
+  ];
+  const notPerformed = [
+    "DNS resolution",
+    "HTTP page retrieval",
+    "Actual redirect following",
+    "TLS certificate inspection",
+    "Malware or downloaded-file analysis",
+    "Isolated browser rendering and JavaScript inspection"
+  ];
+  const notConfigured = ["External domain/IP reputation feeds"];
+  const recommendations = !validation.ok
+    ? ["Correct the URL format and submit it again. No risk score was calculated because validation failed."]
+    : riskAssessment.level === "CRITICAL" || riskAssessment.level === "HIGH"
+      ? ["Do not open the destination or enter credentials until it has been independently verified.", "Verify the registered domain using a trusted bookmark or a separately obtained official address."]
+      : riskAssessment.level === "MEDIUM"
+        ? ["Treat the URL cautiously and verify the registered domain independently.", "Do not submit passwords, one-time codes, payment details or session information through an unverified link."]
+        : ["No weighted indicators matched the current offline rules; this is not a safety certification.", "Use a trusted bookmark or independently verify the destination before entering sensitive information."];
 
   return {
     ...base,
@@ -256,6 +299,39 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
     analysisEngines: executions,
     findings,
     riskScore,
-    verdict
+    verdict,
+    riskAssessment,
+    report: {
+      version: "DLI_SCAN_REPORT_V1",
+      generatedAt: base.inspectedAt,
+      summary: {
+        riskLevel: riskAssessment.level,
+        riskScore: riskAssessment.score,
+        findingCount: findings.length,
+        completedEngines,
+        skippedEngines,
+        statement: !validation.ok
+          ? "The URL failed validation. A risk score was not calculated."
+          : "This is a limited, offline heuristic assessment. A low score does not prove the destination is safe."
+      },
+      coverage: {
+        performed,
+        notPerformed: validation.ok ? notPerformed : ["Security analysis was skipped because URL validation failed."],
+        notConfigured
+      },
+      findingEvidence: findings.map((item) => ({
+        ruleCode: item.code,
+        severity: item.severity,
+        title: item.title,
+        explanation: item.detail
+      })),
+      recommendations,
+      limitations: [
+        "The submitted destination was not contacted, fetched, rendered or executed.",
+        "Redirect-style URL parameters are inspected as text; redirects are not followed.",
+        "Finding evidence contains rule explanations only; raw URL paths and query values are not included.",
+        "Risk score is a deterministic heuristic, not a probability of compromise or a guarantee of safety."
+      ]
+    }
   };
 }
