@@ -168,7 +168,33 @@
     </div>`;
   }
 
+  function scanSkeletonMarkup() {
+    return `<div class="scan-skeleton" role="status" aria-live="polite" aria-label="Loading scan results">
+      <div class="skeleton-heading"><span class="skeleton-line skeleton-title"></span><span class="skeleton-pill"></span></div>
+      <div class="skeleton-summary">
+        <span class="skeleton-line"></span><span class="skeleton-line short"></span>
+        <span class="skeleton-line"></span><span class="skeleton-line medium"></span>
+        <span class="skeleton-line"></span><span class="skeleton-line short"></span>
+      </div>
+      <div class="skeleton-section"></div>
+      <div class="skeleton-row"><span></span><i></i></div>
+      <div class="skeleton-row"><span></span><i></i></div>
+      <div class="skeleton-row"><span></span><i></i></div>
+      <p class="skeleton-caption">Checking URL indicators…</p>
+    </div>`;
+  }
+
+  function scanSpinnerMarkup() {
+    return `<div class="scan-loading-intro" role="status" aria-live="polite">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <strong>Starting secure inspection…</strong>
+      <small>Preparing the DLI analysis request</small>
+    </div>`;
+  }
+
   async function runForm(input, output) {
+    let skeletonTimer;
+    let timeout;
     try {
       const parsed = parseLocalUrl(input.value);
       const item = {
@@ -185,30 +211,38 @@
       persistHistory();
       updateDashboard();
 
-      output.innerHTML = '<div class="helper-line">DLI is analysing URL structure and hostname patterns. The destination website will not be contacted.</div>';
+      output.setAttribute("aria-busy", "true");
+      output.innerHTML = scanSpinnerMarkup();
+      skeletonTimer = setTimeout(() => {
+        output.innerHTML = scanSkeletonMarkup();
+      }, 500);
+
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10_000);
-      try {
-        const response = await fetch(API_BASE_URL + "/api/v1/urls/scan", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: input.value }),
-          signal: controller.signal
-        });
-        clearTimeout(timeout);
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || payload.engine !== "DLI_STATIC_HEURISTIC") {
-          throw new Error(payload.error || "DLI scan engine unavailable");
-        }
-        output.innerHTML = resultMarkup(item, payload);
-        showToast("DLI static URL scan completed.");
-      } catch (error) {
-        clearTimeout(timeout);
-        output.innerHTML = resultMarkup(item);
+      timeout = setTimeout(() => controller.abort(), 10_000);
+      const response = await fetch(API_BASE_URL + "/api/v1/urls/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: input.value }),
+        signal: controller.signal
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.engine !== "DLI_STATIC_HEURISTIC") {
+        throw new Error(payload.error || "DLI scan engine unavailable");
+      }
+      output.innerHTML = resultMarkup(item, payload);
+      showToast("DLI static URL scan completed.");
+    } catch (error) {
+      if (error && error.message && error.message.includes("complete, valid URL")) {
+        output.innerHTML = `<div class="result-warning">${escapeHtml(error.message)}</div>`;
+      } else {
+        const item = historyItems[0];
+        output.innerHTML = item ? resultMarkup(item) : `<div class="result-warning">${escapeHtml(error.message || "Unable to start inspection.")}</div>`;
         showToast("Scan engine unavailable. No scan result was produced.");
       }
-    } catch (error) {
-      output.innerHTML = `<div class="result-warning">${escapeHtml(error.message)}</div>`;
+    } finally {
+      clearTimeout(skeletonTimer);
+      clearTimeout(timeout);
+      output.removeAttribute("aria-busy");
     }
   }
 
