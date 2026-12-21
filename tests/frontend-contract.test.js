@@ -41,9 +41,9 @@ test("mobile drawer has a real overlay and keyboard dismissal", () => {
   assert.match(css, /\.sidebar-overlay\.visible/);
 });
 
-test("frontend submits URLs only to the fixed API and never fetches the destination", () => {
+test("frontend submits URLs to the static scan API and never fetches the destination", () => {
   assert.match(js, /new URL\(String\(raw\)\.trim\(\)\)/);
-  assert.match(js, /fetch\(API_BASE_URL \+ "\/api\/v1\/urls\/validate"/);
+  assert.match(js, /fetch\(API_BASE_URL \+ "\/api\/v1\/urls\/scan"/);
   assert.doesNotMatch(js, /fetch\(\s*(?:raw|input\.value|parsed)/);
   assert.doesNotMatch(js, /XMLHttpRequest|window\.open\s*\(/);
 });
