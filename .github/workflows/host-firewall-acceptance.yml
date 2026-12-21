@@ -28,6 +28,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y nftables
           sudo modprobe br_netfilter || true
+          sudo modprobe nft_bridge || true
           nft --version
           docker info
 
