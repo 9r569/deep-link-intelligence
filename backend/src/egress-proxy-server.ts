@@ -2,7 +2,7 @@ import { createEgressProxyServer } from "./security/egress-proxy";
 
 function readBoundedInteger(name: string, value: string | undefined, fallback: number, min: number, max: number): number {
   if (value === undefined || value === "") return fallback;
-  if (!/^\\d+$/.test(value)) throw new Error(`${name} must be an integer.`);
+  if (!/^\d+$/.test(value)) throw new Error(`${name} must be an integer.`);
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
     throw new Error(`${name} must be between ${min} and ${max}.`);
