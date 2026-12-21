@@ -65,6 +65,13 @@
     lastMenuFocus = null;
   }
 
+  function setRoute(page) {
+    const nextHash = "#" + page;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState({ page }, "", nextHash);
+    }
+  }
+
   function navigate(page) {
     if (!pages.includes(page)) page = "overview";
     $$(".page").forEach(section => {
@@ -191,7 +198,7 @@
   $("#quickForm").addEventListener("submit", event => {
     event.preventDefault();
     $("#inspectUrl").value = $("#quickUrl").value;
-    history.replaceState(null, "", "#inspect");
+    setRoute("inspect");
     navigate("inspect");
     runForm($("#inspectUrl"), $("#inspectionResult"));
   });
@@ -204,17 +211,17 @@
   $$("[data-page]").forEach(link => link.addEventListener("click", event => {
     event.preventDefault();
     const page = link.dataset.page;
-    history.replaceState(null, "", "#" + page);
+    setRoute(page);
     navigate(page);
   }));
 
   $$("[data-go]").forEach(button => button.addEventListener("click", () => {
     const page = button.dataset.go;
-    history.replaceState(null, "", "#" + page);
+    setRoute(page);
     navigate(page);
   }));
 
-  window.addEventListener("hashchange", () => navigate(location.hash.slice(1)));
+  window.addEventListener("popstate", () => navigate(location.hash.slice(1) || "overview"));
   menuButton.addEventListener("click", () => {
     sidebar.classList.contains("open") ? closeMenu() : openMenu();
   });
