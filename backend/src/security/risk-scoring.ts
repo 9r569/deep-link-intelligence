@@ -57,7 +57,8 @@ export function assessRisk(findings: ScanFinding[], valid = true): RiskAssessmen
   const breakdown = [...grouped.entries()].map(([category, items]) => {
     const ordered = items.map((item) => item.points).sort((a, b) => b - a);
     // Correlated signals in one category are discounted to reduce double-counting.
-    const score = Math.min(100, ordered[0] + Math.round(ordered.slice(1).reduce((sum, value) => sum + value, 0) * 0.25));
+    const strongest = ordered[0] ?? 0;
+    const score = Math.min(100, strongest + Math.round(ordered.slice(1).reduce((sum, value) => sum + value, 0) * 0.25));
     return { category, score, findingCodes: items.map((item) => item.code) };
   }).sort((a, b) => b.score - a.score);
 
