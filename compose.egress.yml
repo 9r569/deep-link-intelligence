@@ -57,6 +57,7 @@ services:
       NODE_ENV: production
       DLI_SCAN_WORKER_HOST: 0.0.0.0
       DLI_SCAN_WORKER_PORT: "8080"
+      DLI_CHROMIUM_SANDBOX: ${DLI_CHROMIUM_SANDBOX:-true}
       DLI_SCAN_WORKER_TOKEN: ${DLI_SCAN_WORKER_TOKEN:?Set a random 48+ character DLI_SCAN_WORKER_TOKEN in the private .env file}
       DLI_EGRESS_PROXY_URL: http://172.30.240.2:3128
     depends_on:

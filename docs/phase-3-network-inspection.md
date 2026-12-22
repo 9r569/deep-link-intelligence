@@ -17,7 +17,7 @@ The worker is designed to run only on the Docker `worker_internal` network, whic
 - Chromium uses the proxy's literal private IP and a host-resolver rule that prevents it from resolving destination hostnames locally. DNS resolution and connection-time IP pinning happen inside the egress proxy for each CONNECT request.
 - The proxy rejects the entire DNS answer set if any A/AAAA result is non-public, and connects to a literal validated address. Each redirect/subresource host creates a new CONNECT and is revalidated.
 - One scan is allowed at a time per worker process. Each scan receives a new browser context; the context and browser are closed after inspection.
-- The worker returns metadata and indicators only. It does not return page HTML, text content, form values, cookies, tokens, or screenshots.
+- The worker returns metadata and indicators only. It does not return page HTML, text content, form values, cookies, tokens, or screenshots. The worker captures the API Bearer token in its server closure and removes it from the process environment before Chromium is launched; the Chromium child receives a minimal sanitized environment.
 
 ## Browser evidence
 
@@ -40,7 +40,7 @@ These are evidence indicators, not a malware verdict or a proof that a page is s
 
 The worker cannot directly reach the internet through its Docker network. The API calls the worker on the control network; the API does not open submitted destinations. The control network is a separate trust boundary and must have host firewall rules that allow API-to-worker TCP/8080 but deny new worker-initiated connections to the API. Docker bridge membership alone does not provide directional peer isolation.
 
-The browser worker image is pinned to the Playwright 1.55.0 image and installs the same Playwright package version. The container runs as the image's unprivileged `pwuser`, has a read-only root filesystem, no-new-privileges, dropped Linux capabilities, bounded CPU/memory/PIDs and a bounded temporary filesystem.
+The browser worker image is pinned to the Playwright 1.55.0 image and installs the same Playwright package version. The container runs as the image's unprivileged `pwuser`, has a read-only root filesystem, no-new-privileges, dropped Linux capabilities, bounded CPU/memory/PIDs and a bounded temporary filesystem. Chromium's internal sandbox is required by default (`DLI_CHROMIUM_SANDBOX=true`). The GitHub-hosted Docker runner does not support Chromium user-namespace sandboxing under this restricted profile, so CI smoke-tests the image with `DLI_CHROMIUM_SANDBOX=false`; this is explicitly reported as `DISABLED_CONTAINER_ONLY`. Do not use that fallback in production unless a separate, reviewed isolation boundary such as gVisor/Kata or a verified host-supported Chromium sandbox is in place.
 
 ## Local deployment procedure
 
@@ -54,7 +54,7 @@ The browser worker image is pinned to the Playwright 1.55.0 image and installs t
 8. Verify API-to-worker requests succeed, worker-to-API initiated connections fail, and worker-to-proxy CONNECT succeeds.
 9. Repeat tests after container restart, network recreation and Docker daemon restart.
 
-The CI tests cover policy decisions, worker authentication, request validation, concurrency rejection and API-to-worker forwarding with a local mock worker. They do not launch Chromium against arbitrary public destinations, prove the production host firewall, or prove the host's routing/IPv6 configuration.
+The CI tests cover policy decisions, worker authentication, request validation, concurrency rejection and API-to-worker forwarding with a local mock worker. CI builds the browser image and launches Chromium only in the explicitly labelled container-only fallback mode; it does not prove Chromium's internal sandbox on the production host, navigate arbitrary public destinations, prove the production host firewall, or prove the host's routing/IPv6 configuration.
 
 ## Production gate — not yet satisfied
 

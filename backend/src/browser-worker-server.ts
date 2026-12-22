@@ -11,27 +11,31 @@ function authorized(header: string | undefined, expected: string): boolean {
   return supplied.length === configured.length && timingSafeEqual(supplied, configured);
 }
 
-export function buildBrowserWorkerApp(inspector: Inspector = inspectPageInBrowser): FastifyInstance {
+export function buildBrowserWorkerApp(
+  inspector: Inspector = inspectPageInBrowser,
+  configuredToken: string = process.env.DLI_SCAN_WORKER_TOKEN ?? ""
+): FastifyInstance {
   let activeScan = false;
+  const workerToken = configuredToken;
   const app = Fastify({ logger: false, bodyLimit: 4 * 1024, requestTimeout: 25_000, ajv: { customOptions: { removeAdditional: false } } });
 
   app.get("/health", async (_request, reply) => {
-    const configured = Boolean(process.env.DLI_SCAN_WORKER_TOKEN && process.env.DLI_SCAN_WORKER_TOKEN.length >= 32 && isBrowserProxyConfigured());
+    const configured = Boolean(workerToken && workerToken.length >= 32 && isBrowserProxyConfigured());
     return reply.code(configured ? 200 : 503).send({
       status: configured ? "ready" : "not_ready",
       service: "dli-isolated-browser-worker",
       browser: "playwright",
       proxyConfigured: isBrowserProxyConfigured(),
-      authenticationConfigured: Boolean(process.env.DLI_SCAN_WORKER_TOKEN && process.env.DLI_SCAN_WORKER_TOKEN.length >= 32),
+      authenticationConfigured: Boolean(workerToken && workerToken.length >= 32),
+      chromiumSandbox: process.env.DLI_CHROMIUM_SANDBOX !== "false",
       maxConcurrentScans: 1
     });
   });
 
   app.post<{ Body: { url: string } }>("/internal/v1/inspect", {
     onRequest: async (request, reply) => {
-      const token = process.env.DLI_SCAN_WORKER_TOKEN;
-      if (!token || token.length < 32) return reply.code(503).send({ error: "WORKER_NOT_CONFIGURED" });
-      if (!authorized(request.headers.authorization, token)) return reply.code(401).send({ error: "UNAUTHORIZED" });
+      if (!workerToken || workerToken.length < 32) return reply.code(503).send({ error: "WORKER_NOT_CONFIGURED" });
+      if (!authorized(request.headers.authorization, workerToken)) return reply.code(401).send({ error: "UNAUTHORIZED" });
     },
     schema: {
       body: {
@@ -60,7 +64,11 @@ if (require.main === module) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error("DLI_SCAN_WORKER_PORT must be between 1024 and 65535.");
   }
-  const app = buildBrowserWorkerApp();
+  const token = process.env.DLI_SCAN_WORKER_TOKEN ?? "";
+  // Keep the shared secret in the server closure, not in the environment
+  // inherited by the Chromium child process.
+  delete process.env.DLI_SCAN_WORKER_TOKEN;
+  const app = buildBrowserWorkerApp(inspectPageInBrowser, token);
   void app.listen({ port, host }).then(() => {
     process.stdout.write("DLI isolated browser worker listening\\n");
   }).catch(() => {

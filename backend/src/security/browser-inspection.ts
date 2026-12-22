@@ -6,6 +6,7 @@ export type BrowserInspectionStatus = "COMPLETED" | "BLOCKED" | "FAILED" | "NOT_
 export interface BrowserInspectionResult {
   status: BrowserInspectionStatus;
   engine: "DLI_ISOLATED_BROWSER_V1";
+  browserSandbox: "ENABLED" | "DISABLED_CONTAINER_ONLY";
   dns: "ENFORCED_BY_EGRESS_PROXY" | "UNKNOWN" | "NOT_PERFORMED";
   http: "COMPLETED" | "BLOCKED" | "FAILED" | "NOT_PERFORMED";
   tls: "PASSED" | "FAILED" | "UNKNOWN" | "NOT_PERFORMED";
@@ -68,6 +69,7 @@ function emptyResult(status: BrowserInspectionStatus): BrowserInspectionResult {
   return {
     status,
     engine: "DLI_ISOLATED_BROWSER_V1",
+    browserSandbox: process.env.DLI_CHROMIUM_SANDBOX === "false" ? "DISABLED_CONTAINER_ONLY" : "ENABLED",
     dns: status === "NOT_CONFIGURED" ? "NOT_PERFORMED" : "UNKNOWN",
     http: status === "NOT_CONFIGURED" ? "NOT_PERFORMED" : "FAILED",
     tls: status === "NOT_CONFIGURED" ? "NOT_PERFORMED" : "UNKNOWN",
@@ -84,7 +86,10 @@ function emptyResult(status: BrowserInspectionStatus): BrowserInspectionResult {
     limitations: [
       "Browser inspection is a bounded snapshot, not a malware verdict.",
       "Images, media, fonts, downloads, service workers and non-GET/HEAD requests are blocked.",
-      "The page is not logged into, forms are never submitted, and user-provided credentials are never collected."
+      "The page is not logged into, forms are never submitted, and user-provided credentials are never collected.",
+      ...(process.env.DLI_CHROMIUM_SANDBOX === "false"
+        ? ["Chromium's internal sandbox is disabled; the restricted worker container is the process isolation boundary."]
+        : [])
     ]
   };
 }
@@ -113,7 +118,13 @@ export async function inspectPageInBrowser(input: unknown): Promise<BrowserInspe
   try {
     browser = await chromium.launch({
       headless: true,
-      chromiumSandbox: true,
+      chromiumSandbox: process.env.DLI_CHROMIUM_SANDBOX !== "false",
+      env: {
+        PATH: process.env.PATH || "",
+        HOME: process.env.HOME || "/tmp",
+        TMPDIR: process.env.TMPDIR || "/tmp",
+        LANG: process.env.LANG || "C.UTF-8"
+      },
       proxy: { server: proxy.server },
       args: [
         "--disable-quic",

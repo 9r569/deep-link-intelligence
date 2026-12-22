@@ -320,3 +320,10 @@ attached to `api_egress` or `proxy_egress`.
 See `docs/phase-3-network-inspection.md` for policy details and the remaining
 host-dependent deployment gate. CI policy and API integration tests do not
 substitute for live Chromium, proxy and host-firewall acceptance testing.
+
+
+### Chromium sandbox mode
+
+The Compose default is `DLI_CHROMIUM_SANDBOX=true`. The worker fails the browser launch if the host cannot support Chromium's internal sandbox; it does not silently downgrade. The GitHub-hosted CI runner currently cannot satisfy Chromium's user-namespace sandbox under the restricted container profile, so the CI smoke test explicitly sets `DLI_CHROMIUM_SANDBOX=false` and verifies only the container-only fallback. The result reports `browserSandbox: DISABLED_CONTAINER_ONLY` and adds a limitation. Do not set the variable to false in production without a separately reviewed stronger isolation runtime (for example, gVisor/Kata) and an explicit security acceptance decision.
+
+The worker also captures the shared API token in the server closure and removes it from `process.env` before starting the listener. Chromium is launched with a minimal environment that excludes the worker token.

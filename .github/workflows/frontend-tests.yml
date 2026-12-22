@@ -38,10 +38,11 @@ jobs:
         run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
       - name: Build isolated browser worker image
         run: docker build -f backend/Dockerfile.browser-worker -t dli-browser-worker:ci .
-      - name: Verify browser worker starts as non-root with Chromium sandbox enabled
+      - name: Verify browser worker starts as non-root in CI container-only fallback mode
         env:
           DLI_SCAN_WORKER_TOKEN: ci-only-placeholder-token-not-a-secret-000000000000000000000000000000000000
           DLI_EGRESS_PROXY_URL: http://172.30.240.2:3128
+          DLI_CHROMIUM_SANDBOX: "false"
         shell: bash
         run: |
           set -euo pipefail
@@ -57,6 +58,7 @@ jobs:
             --cpus 1.50 \
             -e DLI_SCAN_WORKER_TOKEN \
             -e DLI_EGRESS_PROXY_URL \
+            -e DLI_CHROMIUM_SANDBOX \
             dli-browser-worker:ci)"
           cleanup() {
             docker rm -f "$container_id" >/dev/null 2>&1 || true
@@ -80,7 +82,7 @@ jobs:
           docker exec "$container_id" node -e '
             const { chromium } = require("playwright");
             if (process.getuid() === 0) process.exit(1);
-            chromium.launch({ headless: true, chromiumSandbox: true })
+            chromium.launch({ headless: true, chromiumSandbox: false })
               .then(async browser => { await browser.close(); process.exit(0); })
               .catch(error => { process.stderr.write(String(error && error.stack || error)); process.exit(1); });
           '
