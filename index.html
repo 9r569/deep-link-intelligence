@@ -73,19 +73,19 @@
       <section class="page active" id="page-overview">
         <div class="page-heading"><div><div class="eyebrow">SECURITY WORKSPACE</div><h1>Link intelligence, <span>with clarity.</span></h1><p>Review a URL before you decide whether to open it.</p></div><button class="primary-button" data-go="inspect">＋ Inspect a link</button></div>
         <div class="notice"><span class="notice-icon">!</span><div><strong>Static URL scan engine is active — remote inspection is not enabled</strong><p>DLI analyses URL structure and selected hostname patterns. It does not contact the destination, resolve DNS, follow redirects, inspect TLS, or check threat-intelligence and malware databases. A low-risk result is not proof of safety.</p></div><span class="notice-state">STATIC ONLY</span></div>
-        <div class="metric-grid">
-          <article class="metric-card"><div class="metric-label">Inspections in this browser</div><div class="metric-value" id="metricTotal">0</div><div class="metric-foot">Local inspection history</div></article>
-          <article class="metric-card"><div class="metric-label">Confirmed threats</div><div class="metric-value">—</div><div class="metric-foot">No threat feed connected</div></article>
-          <article class="metric-card"><div class="metric-label">Engine status</div><div class="metric-value metric-offline">Offline</div><div class="metric-foot">Remote analysis unavailable</div></article>
-        </div>
-        <div class="content-grid">
-          <article class="panel quick-panel"><div class="panel-heading"><div><h2>Start an inspection</h2><p>Paste the complete URL you want to review.</p></div><span class="step-number">01</span></div><form id="quickForm" class="url-form"><label for="quickUrl">URL to inspect</label><div class="url-input-wrap"><span>↗</span><input id="quickUrl" type="url" placeholder="https://example.com/path" autocomplete="url" required><button class="primary-button" type="submit">Review URL</button></div></form><div class="helper-line"><span>ⓘ</span> URL syntax is sent to the DLI API. The destination website is never contacted.</div></article>
-          <article class="panel status-panel"><div class="panel-heading"><div><h2>System status</h2><p>Current capabilities</p></div><span class="status-pill warning">Local mode</span></div><ul class="status-list">
+        <article class="panel status-panel"><div class="panel-heading"><div><h2>System status</h2><p>Current capabilities</p></div><span class="status-pill warning">Local mode</span></div><ul class="status-list">
 <li><button type="button" class="status-detail-trigger" data-status-title="URL syntax validation" data-status-state="Available" data-status-message="DLI parses the submitted address, checks that it uses HTTP or HTTPS, confirms a hostname is present, and rejects embedded username/password credentials. This is URL-format validation only; it does not prove the destination is trustworthy."><span class="status-check">✓</span><span>URL syntax validation</span><b>Available</b><span class="status-open-hint">View details</span></button></li>
 <li><button type="button" class="status-detail-trigger" data-status-title="DNS & domain intelligence" data-status-state="Unavailable" data-status-message="This check is not currently connected to the active scan workflow. DLI does not resolve DNS records or query domain-age, registrar, nameserver, or reputation intelligence here. No result means not checked, not clean."><span class="status-pending">–</span><span>DNS & domain intelligence</span><b>Unavailable</b><span class="status-open-hint">Why?</span></button></li>
 <li><button type="button" class="status-detail-trigger" data-status-title="Redirect & TLS inspection" data-status-state="Unavailable" data-status-message="The current offline URL-analysis workflow does not follow destination redirects or establish a TLS connection to inspect certificates and transport configuration. These checks have not been performed."><span class="status-pending">–</span><span>Redirect & TLS inspection</span><b>Unavailable</b><span class="status-open-hint">Why?</span></button></li>
 <li><button type="button" class="status-detail-trigger" data-status-title="Isolated browser analysis" data-status-state="Unavailable" data-status-message="No isolated browser worker is configured in the active service. DLI does not render remote pages, execute their scripts, inspect DOM behavior, or capture browser evidence."><span class="status-pending">–</span><span>Isolated browser analysis</span><b>Unavailable</b><span class="status-open-hint">Why?</span></button></li>
 </ul></article>
+        <div class="metric-grid">
+          <article class="metric-card"><div class="metric-label">Inspections in this browser</div><div class="metric-value" id="metricTotal">0</div><div class="metric-foot">Local inspection history</div></article>
+          <article class="metric-card"><div class="metric-label">Confirmed threats</div><div class="metric-value">—</div><div class="metric-foot">No threat feed connected</div></article>
+          <article class="metric-card"><div class="metric-label">Engine status</div><div class="metric-value metric-offline">Offline</div><div class="metric-foot">Remote analysis unavailable</div></article>
+        </div>
+        <article class="panel quick-panel"><div class="panel-heading"><div><h2>Start an inspection</h2><p>Paste the complete URL you want to review.</p></div><span class="step-number">01</span></div><form id="quickForm" class="url-form"><label for="quickUrl">URL to inspect</label><div class="url-input-wrap"><span>↗</span><input id="quickUrl" type="url" placeholder="https://example.com/path" autocomplete="url" required><button class="primary-button" type="submit">Review URL</button></div></form><div class="helper-line"><span>ⓘ</span> URL syntax is sent to the DLI API. The destination website is never contacted.</div></article>
+          
         </div>
         <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent inspections</h2><p>Your local browser history</p></div><a href="#history" class="text-link" data-go="history">View history →</a></div><div id="recentList" class="empty-state">No inspections yet. Start by reviewing a URL above.</div></article>
       </section>
@@ -108,7 +108,19 @@
         <div class="safety-note"><strong>What this workspace can and cannot tell you</strong><p>It can identify malformed URLs and display basic parsed components. It cannot determine the reputation, ownership, destination behavior or safety of a remote website. A valid URL is not necessarily a safe URL.</p></div>
       </section>
 
-      <section class="page" id="page-history"><div class="page-heading"><div><div class="eyebrow">ACTIVITY</div><h1>Scan <span>history.</span></h1><p>Inspections saved locally in this browser.</p></div><button class="secondary-button" id="clearHistory">Clear history</button></div><article class="panel"><div id="historyList" class="empty-state">No local inspection history.</div></article></section>
+      <section class="page" id="page-history">
+        <div class="page-heading">
+          <div><div class="eyebrow">ACTIVITY</div><h1>Scan <span>history.</span></h1><p>Search and review URL inspections saved locally in this browser.</p></div>
+          <div class="history-heading-actions"><span class="history-count" id="historyCount" aria-live="polite">0 records</span><button class="secondary-button" id="clearHistory" type="button">Clear history</button></div>
+        </div>
+        <article class="panel history-panel">
+          <div class="history-toolbar">
+            <div class="history-search-field"><label for="historySearch">Search by hostname</label><input id="historySearch" type="search" placeholder="example.com" autocomplete="off"></div>
+            <div class="history-filter-field"><label for="historyFilter">Inspection type</label><select id="historyFilter"><option value="all">All inspections</option><option value="static">Static scan</option><option value="browser">Browser inspected</option><option value="pending">Not inspected</option></select></div>
+          </div>
+          <div id="historyList" class="empty-state">No local inspection history.</div>
+        </article>
+      </section>
 
       <section class="page" id="page-intelligence"><div class="page-heading"><div><div class="eyebrow">THREAT RESEARCH</div><h1>Threat <span>intelligence.</span></h1><p>Evidence and source provenance belong at the center of every verdict.</p></div></div><div class="notice"><span class="notice-icon">!</span><div><strong>No threat-intelligence provider is connected</strong><p>No live reputation feeds, blocklists, malware databases or domain-age sources are queried in this preview.</p></div><span class="notice-state">NO DATA</span></div><div class="content-grid"><article class="panel"><h2>Evidence standards</h2><p class="muted">Every future finding should identify its source, timestamp, confidence and inspection scope.</p><ul class="plain-list"><li><b>Confirmed</b> — supported by reliable, attributable evidence.</li><li><b>Suspicious</b> — indicators exist but are not conclusive.</li><li><b>Unknown</b> — evidence is insufficient or unavailable.</li><li><b>Not inspected</b> — the check was not performed.</li></ul></article><article class="panel"><h2>Current provider status</h2><div class="provider-row"><span>Domain reputation</span><b class="muted">Not connected</b></div><div class="provider-row"><span>Malware intelligence</span><b class="muted">Not connected</b></div><div class="provider-row"><span>Phishing intelligence</span><b class="muted">Not connected</b></div></article></div></section>
 
