@@ -96,7 +96,7 @@ test("overview dashboard analytics are derived from actual saved scan records", 
   assert.match(html, /id="riskDistribution"/);
   assert.match(js, /function renderOverviewAnalytics/);
   assert.match(js, /item\.scanLevel = assessment\.level/);
-  assert.match(js, /item\.browserStatus = payload\.browserInspection/);
+  assert.match(js, /item\.browserStatus = payload\.browserInspection\?\.status/);
   assert.match(js, /item\.status = "SCAN RUNNING"/);
   assert.match(js, /No assessment data available yet/);
   assert.match(css, /\.dashboard-kpis/);
