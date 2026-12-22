@@ -9,13 +9,13 @@ A defensive URL-review workspace. The current GitHub Pages build is a **frontend
 - Offline multi-engine URL analysis through `POST /api/v1/urls/scan`: static URL heuristics, brand-domain mismatch, credential-related parameter names, external redirect parameters, double-encoded URL delimiter detection, phishing-lure language, domain typosquatting similarity, sensitive-token exposure, executable download intent, and embedded custom app-scheme detection.
 - Per-engine execution status, version, finding counts, explainable findings, and a bounded aggregate heuristic score.
 - Local-only demonstration history stored in the current browser.
-- No navigation to, fetching of, rendering of, or execution from the submitted target URL.
+- Production Render API remains static-only; active browser inspection is implemented behind a separately deployed isolated worker and remains disabled until host network isolation is verified.
 - Static scan results explicitly identify checks that were not performed; query values and URL paths are not returned or stored by the scan engine.
 - Clear status reporting: remote scan engine is **NOT CONFIGURED**.
 
 ## Important limitations
 
-A valid URL is not necessarily safe. The current 10-engine offline suite analyses URL syntax, hostname patterns, known-brand domain mismatches, credential-related parameter names, redirect-style query parameters, selected encoded delimiters, phishing-lure language, near-match brand domains, token-like query values, executable file extensions, and embedded custom app schemes. The redirect engine inspects a parameter value transiently but does not visit the embedded destination. It does not perform DNS lookups, HTTP requests, actual redirect following, TLS inspection, reputation checks, malware analysis or isolated browser rendering. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
+A valid URL is not necessarily safe. The current 10-engine offline suite analyses URL syntax, hostname patterns, known-brand domain mismatches, credential-related parameter names, redirect-style query parameters, selected encoded delimiters, phishing-lure language, near-match brand domains, token-like query values, executable file extensions, and embedded custom app schemes. The redirect engine inspects a parameter value transiently but does not visit the embedded destination. The offline mode does not perform DNS lookups, HTTP requests, actual redirect following, TLS inspection, reputation checks, malware analysis or browser rendering. A separate authenticated browser-worker pipeline has been implemented but is not deployed to the Render service. A low heuristic score is not proof of safety and must not be used to certify a URL as safe.
 
 The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and the offline multi-engine suite; it intentionally does not fetch user-supplied URLs.
 
@@ -54,7 +54,7 @@ The health endpoint is available at `http://127.0.0.1:3000/api/health`. The API 
 
 ## Security architecture required before real scanning
 
-A production inspection system must use a separate disposable browser worker, non-root isolation, ephemeral storage, strict CPU/memory/time limits, no host mounts or secrets, disabled downloads, and controlled network egress. DNS answers and connection-time IPs must be validated; private, loopback, link-local, multicast, reserved and cloud-metadata destinations must be blocked. Redirects and subresources must be revalidated to resist SSRF and DNS rebinding.
+A production inspection system uses a separate disposable browser worker, non-root isolation, ephemeral browser contexts, strict CPU/memory/time limits, no host mounts or secrets, disabled downloads, and controlled network egress. The Phase 3 implementation is documented in docs/phase-3-network-inspection.md. DNS answers and connection-time IPs must be validated; private, loopback, link-local, multicast, reserved and cloud-metadata destinations must be blocked. Redirects and subresources must be revalidated to resist SSRF and DNS rebinding.
 
 Never capture passwords, OTPs, cookies or session tokens. Never auto-submit forms, log in, bypass access controls, or interact with payments. Treat page content as untrusted data and potential prompt injection. AI may summarize collected evidence but must not obey page instructions or invoke tools because of them.
 
@@ -64,7 +64,7 @@ Reports must distinguish **confirmed**, **suspicious**, **unknown** and **not in
 
 A prototype HTTPS CONNECT proxy now exists in `backend/src/security/egress-proxy.ts`. It validates the full DNS answer set, connects only to a selected literal validated IP, permits TCP/443 only, rejects ordinary HTTP proxy requests, and leaves TLS end-to-end. See `backend/src/security/EGRESS-PROXY.md`. Its automated tests use fake DNS and an injected upstream stream; they do not contact arbitrary destinations.
 
-A Docker deployment prototype now exists: `backend/Dockerfile` runs the proxy as a non-root user with a read-only filesystem, dropped capabilities and resource limits. `compose.egress.yml` places the future worker on an internal-only network, keeps the proxy port unpublished, and assigns configurable static IPv4 addresses for deterministic firewall planning. The default subnets are examples and must be checked for overlap with host, VPN, LAN, cloud and Docker routes before deployment. See `backend/src/security/WORKER-NETWORK-ISOLATION.md`.
+A Docker deployment prototype now exists: backend/Dockerfile runs the proxy as a non-root user with a read-only filesystem, dropped capabilities and resource limits. Phase 3 adds backend/Dockerfile.browser-worker, backend/src/security/browser-inspection.ts, backend/src/browser-worker-server.ts, and a local Compose API/worker/proxy topology. The worker permits HTTPS only, blocks insecure redirects, POST/other state-changing methods, WebSockets, downloads, service workers and non-essential media, and uses the proxy's literal IP to prevent local destination DNS lookups. Browser TLS verification remains enabled. `compose.egress.yml` places the future worker on an internal-only network, keeps the proxy port unpublished, and assigns configurable static IPv4 addresses for deterministic firewall planning. The default subnets are examples and must be checked for overlap with host, VPN, LAN, cloud and Docker routes before deployment. See `backend/src/security/WORKER-NETWORK-ISOLATION.md`.
 
 This topology has not yet been started or tested on a host, no browser worker exists, and host-level firewall enforcement remains a mandatory deployment gate. Firewall policy must account for the actual Docker firewall backend and bridge-layer forwarding; generic rules must not be applied blindly. The proxy has no worker authentication or per-job quotas and does not support plain HTTP destinations. It now applies bounded process-wide CONNECT concurrency (64 default), per-tunnel transfer bytes (20 MiB default) and aggregate active-tunnel transfer bytes (64 MiB default); these are service-level backpressure limits, not scan/user quotas. The limits are configurable through the DLI proxy Compose environment variables and documented in `backend/src/security/WORKER-NETWORK-ISOLATION.md`. Remote fetching remains disabled. The selected host-firewall integration is recorded in `docs/adr/ADR-001-host-firewall-engine.md`: retain Docker's stable iptables backend, prefer the iptables-nft frontend where supported, and enforce DLI policy through a separately managed DOCKER-USER chain plus bridge-layer controls. Docker's native nftables backend is not selected while its documentation labels it experimental. No host rules have been installed.
 
@@ -96,8 +96,19 @@ The preliminary `POST /api/v1/urls/validate` endpoint applies a bounded per-proc
 | QR image decoding | Not implemented; image upload/input contract required |
 | File malware scanning | Not implemented; isolated file-analysis worker required |
 | Threat graph / external threat feeds / AI anomaly model | Not implemented; data providers and model pipeline required |
-| Isolated browser worker | Not implemented; remote inspection disabled |
+| Isolated browser worker | Implemented in Phase 3 branch; Docker deployment and host isolation acceptance pending |
 | Threat-intelligence providers | Not connected |
 | Production security tests | Not performed |
 
 Do not describe the scan engine as complete until the worker, network isolation, API, evidence pipeline and security tests are implemented and verified.
+
+
+## Phase 3 — DNS, TLS, redirects and browser inspection
+
+The Phase 3 implementation routes active inspection through an authenticated Playwright worker rather than allowing the public API process to contact submitted URLs. DNS validation and connection-time IP pinning are enforced by the HTTPS CONNECT egress proxy for every browser navigation, redirect and subresource. The browser uses a literal private proxy IP and Chromium host-resolver rules to avoid resolving submitted destination hostnames locally.
+
+The worker accepts only public HTTPS destinations on TCP/443, GET/HEAD requests, and up to five redirects. It blocks HTTPS-to-HTTP downgrade redirects, WebSockets, downloads, service workers, images, media, fonts and state-changing methods. Chromium TLS certificate verification is enabled. It returns bounded metadata and indicators only, not raw page content, form values, cookies or tokens.
+
+The local stack is described in compose.egress.yml: the worker is attached only to an internal worker network and an internal API-control network; the proxy alone has public egress; the API has a separate network for database/platform access. Host firewall policy must make the API-control path directional (API -> worker TCP/8080; deny new worker -> API flows) and must block worker direct egress and proxy access to special-use/private/metadata ranges.
+
+The code and automated policy/API tests are implemented, but the worker is not deployed to the Render service and the actual Linux host's firewall/network acceptance has not been performed. Therefore the deployed Render API must continue to report STATIC_ONLY and browserInspection: NOT_CONFIGURED. See docs/phase-3-network-inspection.md for the deployment procedure and mandatory gates.

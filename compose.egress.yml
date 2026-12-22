@@ -9,15 +9,13 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m
-    cap_drop:
-      - ALL
+    cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     pids_limit: 64
     mem_limit: 256m
     cpus: 0.50
-    expose:
-      - "3128"
+    expose: ["3128"]
     environment:
       NODE_ENV: production
       EGRESS_PROXY_HOST: 0.0.0.0
@@ -31,19 +29,88 @@ services:
       proxy_egress:
         ipv4_address: ${DLI_PROXY_EGRESS_IP:-172.30.241.2}
     healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "const s=require('node:net').connect(3128,'127.0.0.1');s.once('connect',()=>{s.end();process.exit(0)});s.once('error',()=>process.exit(1));"
+      test: ["CMD", "node", "-e", "const s=require('node:net').connect(3128,'127.0.0.1');s.once('connect',()=>{s.end();process.exit(0)});s.once('error',()=>process.exit(1));"]
       interval: 15s
       timeout: 3s
       retries: 3
       start_period: 10s
 
+  browser-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.browser-worker
+    image: dli-browser-worker:local
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1536m
+    cpus: 1.50
+    shm_size: 512m
+    expose: ["8080"]
+    environment:
+      NODE_ENV: production
+      DLI_SCAN_WORKER_HOST: 0.0.0.0
+      DLI_SCAN_WORKER_PORT: "8080"
+      DLI_SCAN_WORKER_TOKEN: ${DLI_SCAN_WORKER_TOKEN:?Set a random 48+ character DLI_SCAN_WORKER_TOKEN in the private .env file}
+      DLI_EGRESS_PROXY_URL: http://172.30.240.2:3128
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    networks:
+      worker_internal:
+        ipv4_address: 172.30.240.3
+      worker_control:
+        ipv4_address: 172.30.242.3
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.api
+    image: dli-api:local
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.00
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DLI_LIVE_SCANNING_ENABLED: "true"
+      DLI_SCAN_WORKER_URL: http://172.30.242.3:8080
+      DLI_SCAN_WORKER_TOKEN: ${DLI_SCAN_WORKER_TOKEN:?Set a random 48+ character DLI_SCAN_WORKER_TOKEN in the private .env file}
+      DLI_ALLOWED_ORIGINS: ${DLI_ALLOWED_ORIGINS:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:-}
+    depends_on:
+      browser-worker:
+        condition: service_healthy
+    networks:
+      worker_control:
+        ipv4_address: 172.30.242.2
+      api_egress: {}
+
 networks:
-  # Future browser worker attaches ONLY to this internal network.
-  # Defaults are documentation-friendly examples; verify no overlap on the host.
+  # Only the proxy and browser worker share this internal-only network.
   worker_internal:
     driver: bridge
     internal: true
@@ -51,11 +118,23 @@ networks:
       config:
         - subnet: ${DLI_WORKER_SUBNET:-172.30.240.0/28}
 
-  # Only the egress proxy attaches here to reach public destinations.
-  # Host firewall policy must additionally restrict proxy egress to TCP/443
-  # and prevent access to private/special-use/metadata ranges.
+  # The proxy is the only service attached to this network.
   proxy_egress:
     driver: bridge
     ipam:
       config:
         - subnet: ${DLI_PROXY_EGRESS_SUBNET:-172.30.241.0/28}
+
+  # API-to-worker control plane. Host firewall must allow API -> worker:8080
+  # and deny new worker -> API connections; do not assume bridge isolation.
+  worker_control:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DLI_WORKER_CONTROL_SUBNET:-172.30.242.0/28}
+
+  # The API needs ordinary egress for its database and platform dependencies.
+  # It is not the component that opens submitted destination URLs.
+  api_egress:
+    driver: bridge
