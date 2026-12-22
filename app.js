@@ -342,7 +342,7 @@
         path: "[path-redacted]",
         queryPresent: Boolean(parsed.search),
         time: new Date().toISOString(),
-        status: "STATIC SCAN"
+        status: "SCAN RUNNING"
       };
       historyItems.unshift(item);
       historyItems = historyItems.slice(0, 50);
@@ -371,7 +371,7 @@
       const browserCompleted = payload.browserInspection?.status === "COMPLETED";
       const assessment = payload.riskAssessment || {};
       item.scanLevel = assessment.level || null;
-      item.riskScore = Number.isFinite(Number(assessment.score)) ? Number(assessment.score) : null;
+      item.riskScore = assessment.score !== null && assessment.score !== undefined && Number.isFinite(Number(assessment.score)) ? Number(assessment.score) : null;
       item.findingsCount = Array.isArray(payload.findings) ? payload.findings.length : 0;
       item.engineCount = Array.isArray(payload.analysisEngines) ? payload.analysisEngines.length : 0;
       item.browserStatus = payload.browserInspection?.status || "NOT_CONFIGURED";
@@ -497,6 +497,10 @@
     const engine = $("#engineStatus");
     const detail = $("#engineStatusDetail");
     const mode = $("#systemModePill");
+    const sidebarStatus = $("#sidebarEngineStatus");
+    const sidebarTag = $("#sidebarEngineTag");
+    if (sidebarStatus) sidebarStatus.textContent = connected ? "API health confirmed" : "API unavailable";
+    if (sidebarTag) sidebarTag.textContent = connected ? "ONLINE" : "OFFLINE";
     if (status) {
       status.textContent = connected ? "DLI API · CONNECTED" : "DLI API · UNAVAILABLE";
       status.classList.toggle("is-online", connected);
