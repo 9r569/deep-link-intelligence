@@ -1,0 +1,137 @@
+name: DLI Manual Browser Scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "HTTPS URL on a domain approved in DLI_TEST_ALLOWED_HOSTS"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dli-manual-browser-scan
+  cancel-in-progress: false
+
+jobs:
+  browser-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate target against the approved domain allowlist
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+          ALLOWED_HOSTS: ${{ vars.DLI_TEST_ALLOWED_HOSTS }}
+        run: |
+          node <<'NODE'
+          const raw = process.env.TARGET_URL || "";
+          const allowed = (process.env.ALLOWED_HOSTS || "")
+            .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+          if (allowed.length === 0) {
+            throw new Error("Configure the repository Actions variable DLI_TEST_ALLOWED_HOSTS with comma-separated approved hostnames.");
+          }
+          let target;
+          try { target = new URL(raw); } catch { throw new Error("TARGET_URL is not a valid URL."); }
+          if (target.protocol !== "https:") throw new Error("Only HTTPS targets are allowed.");
+          if (target.username || target.password || target.port && target.port !== "443") {
+            throw new Error("Credentials and non-standard ports are not allowed.");
+          }
+          const hostname = target.hostname.toLowerCase().replace(/\\.$/, "");
+          if (!allowed.includes(hostname)) {
+            throw new Error("Target hostname is not in DLI_TEST_ALLOWED_HOSTS.");
+          }
+          console.log("Approved target hostname:", hostname);
+          NODE
+
+      - name: Prepare isolated scan environment
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          set -euo pipefail
+          umask 077
+          token="$(openssl rand -hex 32)"
+          printf 'DLI_SCAN_WORKER_TOKEN=%s\n' "$token" > .env
+          printf 'DLI_CHROMIUM_SANDBOX=false\n' >> .env
+          printf 'DLI_ALLOWED_ORIGINS=http://localhost:3000\n' >> .env
+          node -e 'process.stdout.write(JSON.stringify({url:process.env.TARGET_URL})+"\n")' > scan-request.json
+          mkdir -p scan-output
+          cp scan-request.json scan-output/request.json
+
+      - name: Start API, isolated browser worker and egress proxy
+        run: docker compose -f compose.egress.yml up -d --build
+
+      - name: Wait for API readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=0
+          for attempt in {1..45}; do
+            if curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if test "$ready" -ne 1; then
+            docker compose -f compose.egress.yml ps
+            docker compose -f compose.egress.yml logs --no-color
+            exit 1
+          fi
+
+      - name: Run browser inspection
+        id: scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail \
+            --max-time 28 \
+            -H 'content-type: application/json' \
+            --data-binary @scan-request.json \
+            http://127.0.0.1:3000/api/v1/urls/scan \
+            -o scan-output/report.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("scan-output/report.json", "utf8"));
+          const browser = report.browserInspection;
+          if (!browser || browser.status !== "COMPLETED") {
+            console.error("Browser inspection did not complete:", JSON.stringify(browser || report, null, 2));
+            process.exit(1);
+          }
+          console.log(JSON.stringify({
+            status: browser.status,
+            dns: browser.dns,
+            http: browser.http,
+            tls: browser.tls,
+            redirects: browser.redirects,
+            finalHostname: browser.finalHostname,
+            statusCode: browser.statusCode,
+            browserSandbox: browser.browserSandbox,
+            indicators: browser.indicators,
+            limitations: browser.limitations
+          }, null, 2));
+          NODE
+
+      - name: Collect container diagnostics
+        if: always()
+        run: |
+          mkdir -p scan-output
+          docker compose -f compose.egress.yml ps > scan-output/containers.txt 2>&1 || true
+          docker compose -f compose.egress.yml logs --no-color > scan-output/containers.log 2>&1 || true
+
+      - name: Upload scan report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dli-browser-scan-${{ github.run_id }}
+          path: scan-output/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop isolated scan environment
+        if: always()
+        run: docker compose -f compose.egress.yml down --remove-orphans
