@@ -44,6 +44,23 @@ interface ProbeResult {
   tls: LiveResult["network"]["tls"];
 }
 
+export type LiveTargetPolicyError = "INVALID_TARGET" | "HTTPS_REQUIRED" | "HTTPS_DOWNGRADE_BLOCKED";
+
+export type LiveTargetPolicyResult =
+  | { ok: true; url: URL; hostname: string }
+  | { ok: false; code: LiveTargetPolicyError };
+
+/** Active inspection is HTTPS-only; HTTP and HTTPS downgrade hops are blocked before connecting. */
+export function validateLiveNetworkTarget(input: unknown, previousScheme?: string): LiveTargetPolicyResult {
+  if (typeof input !== "string") return { ok: false, code: "INVALID_TARGET" };
+  const syntaxValidation = validateSubmittedUrl(input);
+  const validation = validateLiveNetworkTarget(input);
+  if (!validation.ok) return { ok: false, code: "INVALID_TARGET" };
+  if (validation.scheme !== "https:") return { ok: false, code: previousScheme === "https:" ? "HTTPS_DOWNGRADE_BLOCKED" : "HTTPS_REQUIRED" };
+  try { return { ok: true, url: new URL(input.trim()), hostname: validation.hostname }; }
+  catch { return { ok: false, code: "INVALID_TARGET" }; }
+}
+
 function safeErrorCode(error: unknown): string {
   if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
     return error.code.slice(0, 64);
@@ -72,7 +89,7 @@ function probe(url: URL, addresses: ResolvedAddress[], signal: AbortSignal): Pro
       }
     };
     const request = secure
-      ? httpsRequest({ ...options, rejectUnauthorized: false })
+      ? httpsRequest({ ...options, rejectUnauthorized: true })
       : httpRequest(options);
     let settled = false;
     const finish = (error?: Error, value?: ProbeResult) => {
@@ -155,7 +172,16 @@ export async function scanUrlLive(input: unknown, signal?: AbortSignal): Promise
     responseBytesObserved: 0,
     tls: null
   };
-  if (!validation.ok) return result;
+  if (!syntaxValidation.ok) return result;
+  if (!validation.ok) {
+    result.checks.http = "BLOCKED";
+    result.checks.tls = "BLOCKED";
+    result.checks.redirects = "BLOCKED";
+    result.findings.push({ code: validation.code, severity: "medium", title: "Live inspection requires a secure HTTPS target", detail: "DLI active inspection only permits HTTPS on the controlled TCP/443 egress path. Plain HTTP and HTTPS-to-HTTP downgrade redirects are blocked before connection.", points: 15 });
+    result.riskScore = Math.min(100, result.findings.reduce((sum, item) => sum + item.points, 0));
+    result.verdict = result.riskScore >= 40 ? "HIGH_RISK" : "SUSPICIOUS";
+    return result;
+  }
 
   const controller = new AbortController();
   const abortFromCaller = () => controller.abort();
@@ -169,7 +195,7 @@ export async function scanUrlLive(input: unknown, signal?: AbortSignal): Promise
     let dnsCompleted = false;
     while (true) {
       if (controller.signal.aborted) throw Object.assign(new Error("Scan aborted"), { code: "ABORT_ERR" });
-      const currentValidation = validateSubmittedUrl(current.toString());
+      const currentValidation = validateLiveNetworkTarget(current.toString());
       if (!currentValidation.ok) {
         result.checks.redirects = "BLOCKED";
         result.findings.push({
@@ -232,7 +258,7 @@ export async function scanUrlLive(input: unknown, signal?: AbortSignal): Promise
           result.checks.redirects = "FAILED";
           break;
         }
-        const nextValidation = validateSubmittedUrl(next.toString());
+        const nextValidation = validateLiveNetworkTarget(next.toString(), current.protocol);
         if (!nextValidation.ok) {
           result.checks.redirects = "BLOCKED";
           result.findings.push({
@@ -258,6 +284,7 @@ export async function scanUrlLive(input: unknown, signal?: AbortSignal): Promise
     result.confidence = "LIMITED";
   } catch (error) {
     result.checks.http = "FAILED";
+    if (result.network.finalHostname && result.network.tls === null) result.checks.tls = "FAILED";
     result.findings.push({
       code: safeErrorCode(error), severity: "medium",
       title: "Live network inspection incomplete",
