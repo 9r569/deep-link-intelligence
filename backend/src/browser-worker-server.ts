@@ -13,7 +13,7 @@ function authorized(header: string | undefined, expected: string): boolean {
 
 export function buildBrowserWorkerApp(inspector: Inspector = inspectPageInBrowser): FastifyInstance {
   let activeScan = false;
-  const app = Fastify({ logger: false, bodyLimit: 4 * 1024, requestTimeout: 25_000 });
+  const app = Fastify({ logger: false, bodyLimit: 4 * 1024, requestTimeout: 25_000, ajv: { customOptions: { removeAdditional: false } } });
 
   app.get("/health", async (_request, reply) => {
     const configured = Boolean(process.env.DLI_SCAN_WORKER_TOKEN && process.env.DLI_EGRESS_PROXY_URL);

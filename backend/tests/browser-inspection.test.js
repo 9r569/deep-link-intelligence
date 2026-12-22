@@ -17,7 +17,7 @@ test("browser request policy blocks HTTPS downgrade redirects", () => {
     { allowed: false, code: "HTTPS_DOWNGRADE_BLOCKED" }
   );
   assert.deepEqual(
-    validateBrowserRequest("https://other.example/", "GET", 1, "https://example.com/"),
+    validateBrowserRequest("https://other.com/", "GET", 1, "https://example.com/"),
     { allowed: true }
   );
 });

@@ -1,6 +1,8 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isIP } from "node:net";
+import ipaddr from "ipaddr.js";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
 import { scanUrlWithEngines } from "./security/multi-engine-analysis";
@@ -26,8 +28,11 @@ export function buildApp(): FastifyInstance {
   let workerUrlValid = false;
   try {
     const parsedWorkerUrl = new URL(scanWorkerUrl || "");
+    const workerHost = parsedWorkerUrl.hostname;
+    const workerRange = isIP(workerHost) === 0 ? "unresolved" : ipaddr.process(workerHost).range();
     workerUrlValid = (parsedWorkerUrl.protocol === "http:" || parsedWorkerUrl.protocol === "https:") &&
-      !parsedWorkerUrl.username && !parsedWorkerUrl.password && !parsedWorkerUrl.search && !parsedWorkerUrl.hash;
+      !parsedWorkerUrl.username && !parsedWorkerUrl.password && !parsedWorkerUrl.search && !parsedWorkerUrl.hash &&
+      ["private", "loopback", "uniqueLocal"].includes(workerRange);
   } catch {
     workerUrlValid = false;
   }
@@ -222,6 +227,11 @@ export function buildApp(): FastifyInstance {
         };
       }
       const browserInspection: unknown = await workerResponse.json();
+      const browserStatus = typeof browserInspection === "object" && browserInspection !== null &&
+        "status" in browserInspection && typeof browserInspection.status === "string"
+        ? browserInspection.status
+        : "FAILED";
+      const browserCompleted = browserStatus === "COMPLETED";
       return {
         ...offlineResult,
         browserInspection,
@@ -229,13 +239,14 @@ export function buildApp(): FastifyInstance {
           ...offlineResult.report,
           coverage: {
             ...offlineResult.report.coverage,
-            performed: [
-              ...offlineResult.report.coverage.performed,
-              "Authenticated isolated browser worker — returned inspection evidence"
-            ],
-            notPerformed: offlineResult.report.coverage.notPerformed.filter((item) =>
-              item !== "Isolated browser rendering and JavaScript inspection"
-            )
+            performed: browserCompleted
+              ? [...offlineResult.report.coverage.performed, "Authenticated isolated browser worker — completed"]
+              : offlineResult.report.coverage.performed,
+            notPerformed: browserCompleted
+              ? offlineResult.report.coverage.notPerformed.filter((item) =>
+                  item !== "Isolated browser rendering and JavaScript inspection"
+                )
+              : offlineResult.report.coverage.notPerformed
           }
         }
       };
