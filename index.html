@@ -92,7 +92,20 @@
 
       <section class="page" id="page-inspect">
         <div class="page-heading"><div><div class="eyebrow">URL ANALYSIS</div><h1>Inspect a <span>link.</span></h1><p>Start with a URL. It is sent to the DLI API for syntax validation only; the target website is never opened or fetched.</p></div></div>
-        <article class="panel inspect-panel"><div class="panel-heading"><div><h2>New URL inspection</h2><p>Enter the full address, including https:// where applicable.</p></div><span class="step-number">01</span></div><form id="inspectForm" class="inspect-form"><label for="inspectUrl">Website URL</label><div class="url-input-wrap"><span>↗</span><input id="inspectUrl" type="url" placeholder="https://example.com/login" autocomplete="url" required><button class="primary-button" type="submit">Analyze URL</button></div><div class="form-hint">Do not enter passwords, one-time codes, private tokens or other secrets.</div></form><div id="inspectionResult" class="result-area" aria-live="polite"></div></article>
+        <article class="panel inspect-panel"><div class="panel-heading"><div><h2>New URL inspection</h2><p>Enter the full address, including https:// where applicable.</p></div><span class="step-number">01</span></div><form id="inspectForm" class="inspect-form"><label for="inspectUrl">Website URL</label><div class="url-input-wrap"><span>↗</span><input id="inspectUrl" type="url" placeholder="https://example.com/login" autocomplete="url" required><button class="primary-button" type="submit">Analyze URL</button></div><div class="form-hint">Do not enter passwords, one-time codes, private tokens or other secrets.</div></form><div id="inspectionResult" class="result-area" aria-live="polite">
+          <div class="inspect-ready-state">
+            <span class="inspect-ready-icon" aria-hidden="true">◎</span>
+            <div>
+              <strong>Ready to inspect a URL</strong>
+              <p>Enter a complete website address above, then select <b>Analyze URL</b>. Your findings and inspection scope will appear here.</p>
+              <ul>
+                <li>URL structure and selected indicators</li>
+                <li>Risk assessment with supporting evidence, when available</li>
+                <li>Checks that were not performed or are not configured</li>
+              </ul>
+            </div>
+          </div>
+        </div></article>
         <article class="panel cloud-scan-panel">
           <div class="panel-heading"><div><h2>Cloud browser scan</h2><p>Run a temporary isolated browser inspection on an approved HTTPS domain. Public Facebook Page/post links are supported; login, private-account and restricted routes are excluded.</p></div><span class="status-pill warning">GitHub runner</span></div>
           <form id="cloudScanForm" class="cloud-scan-form">
