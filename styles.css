@@ -2930,3 +2930,113 @@ iframe {
   }
 }
 
+
+
+/* Inspect page: provide useful content before the first URL is submitted. */
+.inspect-ready-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 950px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.inspect-ready-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #e7f6fd;
+  color: #087da9;
+  font-size: 24px;
+}
+.inspect-ready-state strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.inspect-ready-state p,
+.inspect-ready-state li {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.inspect-ready-state p {
+  margin: 6px 0 8px;
+}
+.inspect-ready-state ul {
+  margin: 0;
+  padding-left: 19px;
+}
+.dark-theme .inspect-ready-icon {
+  background: #17384a;
+  color: #8bdcff;
+}
+
+/* Keep the complete sidebar reachable when its contents exceed the viewport. */
+.sidebar {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+}
+.sidebar > .brand,
+.sidebar > .workspace-label,
+.sidebar > .nav,
+.sidebar > .sidebar-bottom {
+  flex-shrink: 0;
+}
+.sidebar-bottom {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+@media (max-width: 720px) {
+  .sidebar {
+    top: 64px;
+    bottom: 0;
+    height: calc(100dvh - 64px);
+    max-height: calc(100dvh - 64px);
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+  .inspect-ready-state {
+    gap: 12px;
+    padding: 17px;
+  }
+  .inspect-ready-icon {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+  .inspect-ready-state strong {
+    font-size: 14px;
+  }
+  .inspect-ready-state p,
+  .inspect-ready-state li {
+    font-size: 13px;
+  }
+}
+@media (max-height: 620px) {
+  .sidebar > .brand {
+    padding-bottom: 18px;
+  }
+  .sidebar > .tools-label {
+    margin-top: 18px;
+  }
+  .sidebar-bottom {
+    margin-top: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    scroll-behavior: auto;
+  }
+}
