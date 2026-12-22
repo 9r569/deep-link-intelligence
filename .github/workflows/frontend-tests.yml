@@ -65,13 +65,18 @@ jobs:
 
           ready=0
           for attempt in {1..30}; do
-            if docker exec "$container_id" node -e 'fetch("http://127.0.0.1:8080/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'; then
+            if docker inspect -f '{{.State.Running}}' "$container_id" 2>/dev/null | grep -q true &&
+              docker exec "$container_id" node -e 'fetch("http://127.0.0.1:8080/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'; then
               ready=1
               break
             fi
+            if ! docker inspect -f '{{.State.Running}}' "$container_id" 2>/dev/null | grep -q true; then
+              docker logs "$container_id" || true
+              exit 1
+            fi
             sleep 1
           done
-          test "$ready" -eq 1
+          if test "$ready" -ne 1; then docker logs "$container_id" || true; exit 1; fi
           docker exec "$container_id" node -e '
             const { chromium } = require("playwright");
             if (process.getuid() === 0) process.exit(1);
