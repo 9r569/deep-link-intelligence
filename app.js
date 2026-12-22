@@ -128,7 +128,7 @@
       path: parsed.pathname || "/",
       queryPresent: Boolean(parsed.search),
       time: new Date().toISOString(),
-      status: "NOT INSPECTED"
+      status: "SCAN RUNNING"
     };
     historyItems.unshift(item);
     historyItems = historyItems.slice(0, 50);
@@ -377,8 +377,13 @@
       if (!item) {
         output.innerHTML = `<div class="result-warning">${escapeHtml(error.message || "Enter a valid HTTP or HTTPS URL.")}</div>`;
       } else {
+        item.status = error?.name === "AbortError" ? "SCAN TIMED OUT" : "SCAN FAILED";
+        persistHistory();
+        updateDashboard();
         output.innerHTML = resultMarkup(item);
-        showToast("Scan engine unavailable. No scan result was produced.");
+        showToast(item.status === "SCAN TIMED OUT"
+          ? "The scan timed out. No result was produced."
+          : "The scan failed. No result was produced.");
       }
     } finally {
       clearTimeout(skeletonTimer);
@@ -436,16 +441,16 @@
       status.classList.toggle("is-offline", !connected);
     }
     if (engine) {
-      engine.textContent = !connected ? "Unavailable" : live ? "Live scan" : "Heuristic";
+      engine.textContent = !connected ? "Unavailable" : live ? "Live network" : "Heuristic";
       engine.classList.toggle("metric-offline", !connected);
       engine.classList.toggle("metric-online", connected);
     }
     if (detail) {
       const count = Number(payload?.configuredAnalysisEngines) || 0;
-      detail.textContent = !connected ? "API connection could not be confirmed" : live ? count + " analysis engines · isolated worker enabled" : count + " analysis engines · destination not fetched";
+      detail.textContent = !connected ? "API connection could not be confirmed" : live ? count + " analysis engines · live network mode reported by API" : count + " analysis engines · destination not fetched";
     }
     if (mode) {
-      mode.textContent = connected ? (live ? "Live mode" : "Heuristic mode") : "API unavailable";
+      mode.textContent = connected ? (live ? "Live network mode" : "Heuristic mode") : "API unavailable";
       mode.classList.toggle("success", connected);
       mode.classList.toggle("warning", !connected);
     }
