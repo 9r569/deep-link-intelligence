@@ -3,7 +3,7 @@ import { validateSubmittedUrl } from "./url-validation";
 import { ADVANCED_URL_DETECTORS } from "./advanced-url-detectors";
 import { assessRisk } from "./risk-scoring";
 
-export type EngineState = "COMPLETED" | "SKIPPED_INVALID";
+export type EngineState = "COMPLETED" | "SKIPPED_INVALID" | "FAILED";
 
 export interface EngineExecution {
   id: string;
@@ -26,10 +26,12 @@ export interface MultiEngineScanResult extends UrlScanResult {
       findingCount: number;
       completedEngines: number;
       skippedEngines: number;
+      failedEngines: number;
       statement: string;
     };
     coverage: { performed: string[]; notPerformed: string[]; notConfigured: string[] };
     findingEvidence: Array<{ ruleCode: string; engineId: string; severity: string; title: string; explanation: string }>;
+    failedEngines: Array<{ engineId: string; failureCode: "ENGINE_EXECUTION_FAILED" }>;
     recommendations: string[];
     limitations: string[];
   };
@@ -192,13 +194,7 @@ for (const detector of ADVANCED_URL_DETECTORS) {
     id: detector.id,
     name: detector.name,
     version: detector.version,
-    run: (raw, hostname) => {
-      try {
-        return detector.run({ raw, hostname, parsed: new URL(raw) });
-      } catch {
-        return [];
-      }
-    }
+    run: (raw, hostname) => detector.run({ raw, hostname, parsed: new URL(raw) })
   });
 }
 
@@ -233,15 +229,26 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
       continue;
     }
 
-    const results = detector.run(raw, validation.hostname);
-    extraFindings.push(...results);
-    for (const item of results) findingEngineByCode.set(item.code, detector.id);
+    const outcome = executeDetectorSafely(detector, raw, validation.hostname);
+    if (outcome.status === "FAILED") {
+      failedEngineIds.push(detector.id);
+      executions.push({
+        id: detector.id,
+        name: detector.name,
+        version: detector.version,
+        status: "FAILED",
+        findingCount: 0
+      });
+      continue;
+    }
+    extraFindings.push(...outcome.findings);
+    for (const item of outcome.findings) findingEngineByCode.set(item.code, detector.id);
     executions.push({
       id: detector.id,
       name: detector.name,
       version: detector.version,
       status: "COMPLETED",
-      findingCount: results.length
+      findingCount: outcome.findings.length
     });
   }
 
@@ -250,7 +257,8 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   const hasBrandDomainMismatch = extraFindings.some(
     (item) => item.code === "BRAND_DOMAIN_SUFFIX_MISMATCH"
   );
-  const baseFindings = hasBrandDomainMismatch
+  const suppressBroadBrandToken = hasBrandDomainMismatch || isOfficialBrandHostname(validation.hostname);
+  const baseFindings = suppressBroadBrandToken
     ? base.findings.filter((item) => item.code !== "BRAND_NAME_IN_HOST")
     : base.findings;
   const staticEngineExecution = executions.find((item) => item.id === "static-url-rules");
@@ -272,7 +280,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
       : riskAssessment.level === "MEDIUM" ? "SUSPICIOUS" : "LOW_RISK";
 
   const completedEngines = executions.filter((item) => item.status === "COMPLETED").length;
-  const skippedEngines = executions.filter((item) => item.status !== "COMPLETED").length;
+  const skippedEngines = executions.filter((item) => item.status === "SKIPPED_INVALID").length;\n  const failedEngines = executions.filter((item) => item.status === "FAILED").length;
   const performed = [
     validation.ok ? "URL syntax and hostname validation — passed" : "URL syntax validation — failed",
     ...executions.filter((item) => item.status === "COMPLETED")
