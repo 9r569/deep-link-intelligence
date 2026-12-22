@@ -499,8 +499,14 @@
     const mode = $("#systemModePill");
     const sidebarStatus = $("#sidebarEngineStatus");
     const sidebarTag = $("#sidebarEngineTag");
+    const scanState = $("#urlAnalysisStatus");
+    const scanIcon = $("#urlAnalysisStatusIcon");
+    const scanTrigger = $("#urlAnalysisStatusTrigger");
     if (sidebarStatus) sidebarStatus.textContent = connected ? "API health confirmed" : "API unavailable";
     if (sidebarTag) sidebarTag.textContent = connected ? "ONLINE" : "OFFLINE";
+    if (scanState) scanState.textContent = connected ? "API reachable" : "Unavailable";
+    if (scanIcon) { scanIcon.textContent = connected ? "✓" : "–"; scanIcon.className = connected ? "status-check" : "status-pending"; }
+    if (scanTrigger) scanTrigger.dataset.statusState = connected ? "API reachable" : "Unavailable";
     if (status) {
       status.textContent = connected ? "DLI API · CONNECTED" : "DLI API · UNAVAILABLE";
       status.classList.toggle("is-online", connected);
