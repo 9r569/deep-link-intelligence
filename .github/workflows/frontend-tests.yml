@@ -125,6 +125,59 @@ jobs:
           '
       - name: Verify worker internal network blocks direct IPv4 and IPv6 egress
         run: bash deploy/network-tests/worker-internal-smoke.sh
+      - name: Verify end-to-end HTTPS scan through API, browser worker and egress proxy
+        env:
+          DLI_SCAN_WORKER_TOKEN: ci-only-placeholder-token-not-a-secret-000000000000000000000000000000000000
+          DLI_CHROMIUM_SANDBOX: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker compose -f compose.egress.yml down --remove-orphans >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker compose -f compose.egress.yml up -d --build
+          ready=0
+          for attempt in {1..45}; do
+            if curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if test "$ready" -ne 1; then
+            docker compose -f compose.egress.yml ps
+            docker compose -f compose.egress.yml logs --no-color
+            exit 1
+          fi
+
+          result="$(curl --silent --show-error --fail \
+            -H 'content-type: application/json' \
+            -d '{"url":"https://example.com/"}' \
+            http://127.0.0.1:3000/api/v1/urls/scan)"
+          printf '%s' "$result" | node -e '
+            let raw = "";
+            process.stdin.setEncoding("utf8");
+            process.stdin.on("data", chunk => raw += chunk);
+            process.stdin.on("end", () => {
+              const result = JSON.parse(raw);
+              const browser = result.browserInspection;
+              if (!browser || browser.status !== "COMPLETED") {
+                process.stderr.write(JSON.stringify(browser || result, null, 2));
+                process.exit(1);
+              }
+              if (browser.dns !== "ENFORCED_BY_EGRESS_PROXY" || browser.http !== "COMPLETED") {
+                process.stderr.write(JSON.stringify(browser, null, 2));
+                process.exit(1);
+              }
+              if (browser.finalHostname !== "example.com" || browser.statusCode !== 200) {
+                process.stderr.write(JSON.stringify(browser, null, 2));
+                process.exit(1);
+              }
+              if (browser.browserSandbox !== "DISABLED_CONTAINER_ONLY") process.exit(1);
+            });
+          '
       - name: Validate read-only firewall audit script syntax
         run: bash -n deploy/firewall/audit-host-prerequisites.sh
       - name: Validate read-only host discovery script syntax
