@@ -7,6 +7,7 @@ import ipaddr from "ipaddr.js";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
 import { validateLiveNetworkTarget } from "./security/network-target-policy";
+import { validatePublicFacebookUrl } from "./security/facebook-public-url";
 import { scanUrlWithEngines } from "./security/multi-engine-analysis";
 
 const SERVICE_NAME = "deep-link-intelligence";
@@ -320,6 +321,8 @@ export function buildApp(): FastifyInstance {
 
     const target = validateLiveNetworkTarget(request.body.url);
     if (!target.ok) return reply.code(422).send({ error: target.code });
+    const facebookPolicy = validatePublicFacebookUrl(target.url);
+    if (!facebookPolicy.ok) return reply.code(422).send({ error: facebookPolicy.code });
     if (!allowedHosts.includes(target.hostname)) {
       return reply.code(403).send({ error: "TARGET_HOST_NOT_ALLOWLISTED" });
     }
