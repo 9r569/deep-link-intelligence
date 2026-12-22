@@ -79,3 +79,10 @@ test("history UI displays the actual saved scan status", () => {
   assert.doesNotMatch(js, /<b class="muted">Static scan<\/b>/);
   assert.doesNotMatch(js, /<b class="muted">Not inspected<\/b>/);
 });
+
+test("history records real scan lifecycle states instead of an uninspected placeholder", () => {
+  assert.match(js, /status: "SCAN RUNNING"/);
+  assert.match(js, /item\\.status = browserCompleted/);
+  assert.match(js, /SCAN TIMED OUT/);
+  assert.match(js, /SCAN FAILED/);
+});
