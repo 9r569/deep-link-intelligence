@@ -261,3 +261,49 @@
 .cloud-scan-result a{color:#168fc1;font-weight:800}
 .dark-theme .cloud-scan-token{background:#14212a;color:#e8f0f5;border-color:#344754}
 @media(max-width:720px){.cloud-scan-form .primary-button{width:100%}}
+
+
+/* Live API status and readable connection feedback. */
+.environment.is-online{color:#238457}
+.environment.is-online i{background:#22a06b}
+.environment.is-offline{color:#b7791f}
+.environment.is-offline i{background:#d99a32}
+.metric-online{font-size:23px;color:#238457}
+.metric-offline{font-size:23px;color:#bf8427}
+#engineStatusDetail{line-height:1.55}
+@media(max-width:520px){.environment{letter-spacing:.45px}}
+
+
+/* Enterprise dashboard composition: data-led metrics, activity and risk panels. */
+.dashboard-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:22px 0}
+.kpi-card{min-width:0;padding:20px 21px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.kpi-label{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.1px}
+.kpi-value{margin-top:12px;color:var(--ink);font-size:32px;font-weight:800;line-height:1;letter-spacing:-1.4px;font-variant-numeric:tabular-nums}
+.kpi-foot{margin-top:11px;color:var(--muted);font-size:11px;line-height:1.5}
+.dashboard-analytics{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr);gap:18px;margin:18px 0}
+.analytics-panel{min-width:0;padding:22px}
+.analytics-period{padding:7px 10px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:1px;white-space:nowrap}
+.activity-chart{min-height:205px;padding-top:17px}
+.activity-bars{height:162px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;align-items:end}
+.activity-day{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;color:var(--muted);font-size:10px}
+.activity-track{width:min(100%,34px);height:116px;display:flex;align-items:flex-end;overflow:hidden;border-radius:7px;background:rgba(56,189,248,.09)}
+.activity-fill{display:block;width:100%;min-height:3px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#38bdf8,#168fc1);transition:height .25s ease}
+.activity-day strong{color:var(--ink);font-size:11px;font-variant-numeric:tabular-nums}
+.activity-day small{font-size:10px}
+.chart-caption{display:flex;justify-content:space-between;gap:12px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+.chart-caption strong{color:var(--ink)}
+.risk-distribution{display:grid;gap:16px;padding:16px 0 8px}
+.risk-dist-row{display:grid;grid-template-columns:68px minmax(0,1fr) 22px;align-items:center;gap:10px;font-size:11px}
+.risk-dist-row>span{color:var(--muted);font-weight:700}
+.risk-dist-row>strong{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.risk-dist-track{height:8px;overflow:hidden;border-radius:20px;background:rgba(100,116,134,.13)}
+.risk-dist-fill{display:block;height:100%;border-radius:20px;background:#38bdf8}
+.risk-dist-fill.risk-critical,.risk-dist-fill.risk-high{background:#dc6464}
+.risk-dist-fill.risk-medium{background:#e2a33a}
+.risk-dist-fill.risk-low{background:#28a879}
+.risk-dist-total{padding-top:13px;border-top:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:700}
+.analytics-disclaimer{margin:8px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
+.dark-theme .kpi-card,.dark-theme .analytics-panel{background:#14212a;border-color:#263a47;box-shadow:none}
+.dark-theme .activity-track{background:rgba(56,189,248,.12)}
+@media(max-width:1050px){.dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-analytics{grid-template-columns:1fr}}
+@media(max-width:520px){.dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi-card{padding:15px}.kpi-value{font-size:27px}.kpi-label{font-size:10px}.kpi-foot{font-size:10px}.analytics-panel{padding:16px}.activity-bars{gap:8px}.risk-dist-row{grid-template-columns:58px minmax(0,1fr) 18px;gap:7px}}

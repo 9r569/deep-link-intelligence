@@ -128,7 +128,7 @@
       path: parsed.pathname || "/",
       queryPresent: Boolean(parsed.search),
       time: new Date().toISOString(),
-      status: "NOT INSPECTED"
+      status: "SCAN RUNNING"
     };
     historyItems.unshift(item);
     historyItems = historyItems.slice(0, 50);
@@ -342,7 +342,7 @@
         path: "[path-redacted]",
         queryPresent: Boolean(parsed.search),
         time: new Date().toISOString(),
-        status: "STATIC SCAN"
+        status: "SCAN RUNNING"
       };
       historyItems.unshift(item);
       historyItems = historyItems.slice(0, 50);
@@ -369,6 +369,13 @@
       }
       output.innerHTML = resultMarkup(item, payload);
       const browserCompleted = payload.browserInspection?.status === "COMPLETED";
+      const assessment = payload.riskAssessment || {};
+      item.scanLevel = assessment.level || null;
+      item.riskScore = assessment.score !== null && assessment.score !== undefined && Number.isFinite(Number(assessment.score)) ? Number(assessment.score) : null;
+      item.findingsCount = Array.isArray(payload.findings) ? payload.findings.length : 0;
+      item.engineCount = Array.isArray(payload.analysisEngines) ? payload.analysisEngines.length : 0;
+      item.browserStatus = payload.browserInspection?.status || "NOT_CONFIGURED";
+      item.verdict = payload.verdict || "UNKNOWN";
       item.status = browserCompleted ? "BROWSER INSPECTED" : "STATIC SCAN";
       persistHistory();
       updateDashboard();
@@ -377,8 +384,13 @@
       if (!item) {
         output.innerHTML = `<div class="result-warning">${escapeHtml(error.message || "Enter a valid HTTP or HTTPS URL.")}</div>`;
       } else {
+        item.status = error?.name === "AbortError" ? "SCAN TIMED OUT" : "SCAN FAILED";
+        persistHistory();
+        updateDashboard();
         output.innerHTML = resultMarkup(item);
-        showToast("Scan engine unavailable. No scan result was produced.");
+        showToast(item.status === "SCAN TIMED OUT"
+          ? "The scan timed out. No result was produced."
+          : "The scan failed. No result was produced.");
       }
     } finally {
       clearTimeout(skeletonTimer);
@@ -401,7 +413,7 @@
     }
     target.className = "history-table";
     target.innerHTML = historyItems.slice(0, 4).map(item =>
-      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">Static scan</b></div>`
+      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">${escapeHtml(item.status || "Not inspected")}</b></div>`
     ).join("");
   }
 
@@ -414,13 +426,103 @@
     }
     target.className = "history-table";
     target.innerHTML = historyItems.map(item =>
-      `<div class="provider-row"><span><strong>${escapeHtml(item.host)}</strong><br><small class="muted">${escapeHtml(item.protocol)} · ${escapeHtml(formatDate(item.time))}</small></span><b class="muted">Not inspected</b></div>`
+      `<div class="provider-row"><span><strong>${escapeHtml(item.host)}</strong><br><small class="muted">${escapeHtml(item.protocol)} · ${escapeHtml(formatDate(item.time))}</small></span><b class="muted">${escapeHtml(item.status || "Not inspected")}</b></div>`
     ).join("");
+  }
+
+  function renderOverviewAnalytics() {
+    const highRisk = historyItems.filter(item => /HIGH|CRITICAL|SEVERE/i.test(String(item.scanLevel || ""))).length;
+    const assessed = historyItems.filter(item => ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(String(item.scanLevel || "").toUpperCase())).length;
+    const browser = historyItems.filter(item => item.browserStatus === "COMPLETED").length;
+    const failed = historyItems.filter(item => /FAILED|TIMED OUT/.test(String(item.status || ""))).length;
+    const highRiskValue = $("#metricHighRisk");
+    const riskFoot = $("#metricRiskFoot");
+    if (highRiskValue) highRiskValue.textContent = assessed ? String(highRisk) : "—";
+    if (riskFoot) riskFoot.textContent = assessed ? highRisk + " of " + assessed + " scored assessments" : "No saved assessment data";
+    const browserValue = $("#metricBrowser");
+    const failedValue = $("#metricFailed");
+    if (browserValue) browserValue.textContent = String(browser);
+    if (failedValue) failedValue.textContent = String(failed);
+
+    const chart = $("#activityChart");
+    if (chart) {
+      const now = new Date();
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(now);
+        date.setHours(0, 0, 0, 0);
+        date.setDate(date.getDate() - (6 - index));
+        const key = date.toLocaleDateString();
+        const count = historyItems.filter(item => {
+          const time = new Date(item.time);
+          return !Number.isNaN(time.getTime()) && time.toLocaleDateString() === key;
+        }).length;
+        return { date, count };
+      });
+      const max = Math.max(1, ...days.map(day => day.count));
+      chart.innerHTML = days.some(day => day.count)
+        ? '<div class="activity-bars">' + days.map(day => {
+            const height = Math.max(4, Math.round((day.count / max) * 100));
+            return '<div class="activity-day"><div class="activity-track"><span class="activity-fill" style="height:' + height + '%"></span></div><strong>' + day.count + '</strong><small>' + escapeHtml(day.date.toLocaleDateString(undefined, { weekday: "short" })) + '</small></div>';
+          }).join("") + '</div><div class="chart-caption"><span>Scans per day</span><strong>' + days.reduce((sum, day) => sum + day.count, 0) + ' scans</strong></div>'
+        : '<p class="empty-state">No scan activity recorded in the last 7 days.</p>';
+    }
+
+    const distribution = $("#riskDistribution");
+    if (distribution) {
+      const levels = [
+        { key: "CRITICAL", label: "Critical" },
+        { key: "HIGH", label: "High" },
+        { key: "MEDIUM", label: "Medium" },
+        { key: "LOW", label: "Low" }
+      ];
+      const counts = levels.map(level => ({
+        ...level,
+        count: historyItems.filter(item => String(item.scanLevel || "").toUpperCase().includes(level.key)).length
+      }));
+      distribution.innerHTML = assessed
+        ? counts.map(level => '<div class="risk-dist-row"><span>' + level.label + '</span><div class="risk-dist-track"><i class="risk-dist-fill risk-' + level.key.toLowerCase() + '" style="width:' + Math.round((level.count / assessed) * 100) + '%"></i></div><strong>' + level.count + '</strong></div>').join("") + '<div class="risk-dist-total">' + assessed + ' scored assessments</div>'
+        : '<p class="empty-state">No assessment data available yet. Run a URL scan to populate this view.</p>';
+    }
   }
 
   function updateDashboard() {
     $("#metricTotal").textContent = String(historyItems.length);
+    renderOverviewAnalytics();
     renderRecent();
+  }
+
+  function updateApiStatus(payload) {
+    const connected = payload?.status === "ok";
+    const status = $("#apiConnectionStatus");
+    const engine = $("#engineStatus");
+    const detail = $("#engineStatusDetail");
+    const mode = $("#systemModePill");
+    const sidebarStatus = $("#sidebarEngineStatus");
+    const sidebarTag = $("#sidebarEngineTag");
+    const scanState = $("#urlAnalysisStatus");
+    const scanIcon = $("#urlAnalysisStatusIcon");
+    const scanTrigger = $("#urlAnalysisStatusTrigger");
+    if (sidebarStatus) sidebarStatus.textContent = connected ? "API health confirmed" : "API unavailable";
+    if (sidebarTag) sidebarTag.textContent = connected ? "ONLINE" : "OFFLINE";
+    if (scanState) scanState.textContent = connected ? "API reachable" : "Unavailable";
+    if (scanIcon) { scanIcon.textContent = connected ? "✓" : "–"; scanIcon.className = connected ? "status-check" : "status-pending"; }
+    if (scanTrigger) scanTrigger.dataset.statusState = connected ? "API reachable" : "Unavailable";
+    if (status) {
+      status.textContent = connected ? "DLI API · CONNECTED" : "DLI API · UNAVAILABLE";
+      status.classList.toggle("is-online", connected);
+      status.classList.toggle("is-offline", !connected);
+    }
+    if (engine) {
+      engine.textContent = connected ? "API connected" : "Unavailable";
+      engine.classList.toggle("metric-offline", !connected);
+      engine.classList.toggle("metric-online", connected);
+    }
+    if (detail) detail.textContent = connected ? "Health endpoint responded successfully" : "API connection could not be confirmed";
+    if (mode) {
+      mode.textContent = connected ? "API connected" : "API unavailable";
+      mode.classList.toggle("success", connected);
+      mode.classList.toggle("warning", !connected);
+    }
   }
 
   $("#quickForm").addEventListener("submit", event => {
@@ -471,7 +573,7 @@
             422: "The URL failed the HTTPS target policy.",
             429: "Too many scan requests. Wait before trying again.",
             502: "GitHub Actions could not accept the scan request.",
-            503: "Cloud browser dispatch is not configured on the DLI server yet."
+            503: "Cloud browser scan setup is not complete on the DLI server yet. Standard URL analysis is still available."
           };
           throw new Error(messages[response.status] || "The scan request could not be queued.");
         }
@@ -481,10 +583,10 @@
         const detail = document.createElement("p");
         detail.textContent = "Approved hostname: " + payload.targetHostname + (payload.workflowRunId ? " · Run #" + payload.workflowRunId : "");
         const link = document.createElement("a");
-        link.href = payload.workflowUrl;
+        link.href = payload.workflowUrl || "https://github.com/9r569/deep-link-intelligence/actions/workflows/manual-browser-scan.yml";
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = "Open GitHub Actions run";
+        link.textContent = payload.workflowRunId ? "Open GitHub Actions run" : "Open browser scan workflow";
         output.append(status, detail, link);
         tokenInput.value = "";
         showToast("Cloud browser scan queued.");
@@ -611,6 +713,7 @@
           });
           const payload = await response.json().catch(() => ({}));
           if (response.ok && payload.status === "ok") {
+            updateApiStatus(payload);
             apiReady = true;
             if (startupStatus) startupStatus.textContent = "DLI services connected";
             if (startupDetail) startupDetail.textContent = "Connection established. Finishing startup animation...";
@@ -618,6 +721,7 @@
           }
           throw new Error("API health check returned an unavailable status.");
         } catch {
+          updateApiStatus(null);
           if (startupFinished) return;
           const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
           if (startupStatus) startupStatus.textContent = "Waking up DLI services...";
