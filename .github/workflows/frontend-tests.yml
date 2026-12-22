@@ -31,6 +31,8 @@ jobs:
         run: npm test
 
       - name: Validate isolated egress Compose configuration
+        env:
+          DLI_SCAN_WORKER_TOKEN: ci-only-placeholder-token-not-a-secret-000000000000000000000000000000000000
         run: docker compose -f compose.egress.yml config --quiet
       - name: Build hardened egress proxy image
         run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
