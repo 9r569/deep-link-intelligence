@@ -369,6 +369,13 @@
       }
       output.innerHTML = resultMarkup(item, payload);
       const browserCompleted = payload.browserInspection?.status === "COMPLETED";
+      const assessment = payload.riskAssessment || {};
+      item.scanLevel = assessment.level || null;
+      item.riskScore = Number.isFinite(Number(assessment.score)) ? Number(assessment.score) : null;
+      item.findingsCount = Array.isArray(payload.findings) ? payload.findings.length : 0;
+      item.engineCount = Array.isArray(payload.analysisEngines) ? payload.analysisEngines.length : 0;
+      item.browserStatus = payload.browserInspection?.status || "NOT_CONFIGURED";
+      item.verdict = payload.verdict || "UNKNOWN";
       item.status = browserCompleted ? "BROWSER INSPECTED" : "STATIC SCAN";
       persistHistory();
       updateDashboard();
@@ -423,34 +430,86 @@
     ).join("");
   }
 
+  function renderOverviewAnalytics() {
+    const highRisk = historyItems.filter(item => /HIGH|CRITICAL|SEVERE/i.test(String(item.scanLevel || ""))).length;
+    const assessed = historyItems.filter(item => item.scanLevel && item.scanLevel !== "UNSCORABLE").length;
+    const browser = historyItems.filter(item => item.browserStatus === "COMPLETED").length;
+    const failed = historyItems.filter(item => /FAILED|TIMED OUT/.test(String(item.status || ""))).length;
+    const highRiskValue = $("#metricHighRisk");
+    const riskFoot = $("#metricRiskFoot");
+    if (highRiskValue) highRiskValue.textContent = assessed ? String(highRisk) : "—";
+    if (riskFoot) riskFoot.textContent = assessed ? highRisk + " of " + assessed + " scored assessments" : "No saved assessment data";
+    const browserValue = $("#metricBrowser");
+    const failedValue = $("#metricFailed");
+    if (browserValue) browserValue.textContent = String(browser);
+    if (failedValue) failedValue.textContent = String(failed);
+
+    const chart = $("#activityChart");
+    if (chart) {
+      const now = new Date();
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(now);
+        date.setHours(0, 0, 0, 0);
+        date.setDate(date.getDate() - (6 - index));
+        const key = date.toLocaleDateString();
+        const count = historyItems.filter(item => {
+          const time = new Date(item.time);
+          return !Number.isNaN(time.getTime()) && time.toLocaleDateString() === key;
+        }).length;
+        return { date, count };
+      });
+      const max = Math.max(1, ...days.map(day => day.count));
+      chart.innerHTML = days.some(day => day.count)
+        ? '<div class="activity-bars">' + days.map(day => {
+            const height = Math.max(4, Math.round((day.count / max) * 100));
+            return '<div class="activity-day"><div class="activity-track"><span class="activity-fill" style="height:' + height + '%"></span></div><strong>' + day.count + '</strong><small>' + escapeHtml(day.date.toLocaleDateString(undefined, { weekday: "short" })) + '</small></div>';
+          }).join("") + '</div><div class="chart-caption"><span>Scans per day</span><strong>' + days.reduce((sum, day) => sum + day.count, 0) + ' scans</strong></div>'
+        : '<p class="empty-state">No scan activity recorded in the last 7 days.</p>';
+    }
+
+    const distribution = $("#riskDistribution");
+    if (distribution) {
+      const levels = [
+        { key: "CRITICAL", label: "Critical" },
+        { key: "HIGH", label: "High" },
+        { key: "MEDIUM", label: "Medium" },
+        { key: "LOW", label: "Low" }
+      ];
+      const counts = levels.map(level => ({
+        ...level,
+        count: historyItems.filter(item => String(item.scanLevel || "").toUpperCase().includes(level.key)).length
+      }));
+      distribution.innerHTML = assessed
+        ? counts.map(level => '<div class="risk-dist-row"><span>' + level.label + '</span><div class="risk-dist-track"><i class="risk-dist-fill risk-' + level.key.toLowerCase() + '" style="width:' + Math.round((level.count / assessed) * 100) + '%"></i></div><strong>' + level.count + '</strong></div>').join("") + '<div class="risk-dist-total">' + assessed + ' scored assessments</div>'
+        : '<p class="empty-state">No assessment data available yet. Run a URL scan to populate this view.</p>';
+    }
+  }
+
   function updateDashboard() {
     $("#metricTotal").textContent = String(historyItems.length);
+    renderOverviewAnalytics();
     renderRecent();
   }
 
   function updateApiStatus(payload) {
     const connected = payload?.status === "ok";
-    const live = connected && payload.scanMode === "LIVE_NETWORK";
     const status = $("#apiConnectionStatus");
     const engine = $("#engineStatus");
     const detail = $("#engineStatusDetail");
     const mode = $("#systemModePill");
     if (status) {
-      status.textContent = connected ? (live ? "DLI API · LIVE MODE" : "DLI API · CONNECTED") : "DLI API · UNAVAILABLE";
+      status.textContent = connected ? "DLI API · CONNECTED" : "DLI API · UNAVAILABLE";
       status.classList.toggle("is-online", connected);
       status.classList.toggle("is-offline", !connected);
     }
     if (engine) {
-      engine.textContent = !connected ? "Unavailable" : live ? "Live network" : "Heuristic";
+      engine.textContent = connected ? "API connected" : "Unavailable";
       engine.classList.toggle("metric-offline", !connected);
       engine.classList.toggle("metric-online", connected);
     }
-    if (detail) {
-      const count = Number(payload?.configuredAnalysisEngines) || 0;
-      detail.textContent = !connected ? "API connection could not be confirmed" : live ? count + " analysis engines · live network mode reported by API" : count + " analysis engines · destination not fetched";
-    }
+    if (detail) detail.textContent = connected ? "Health endpoint responded successfully" : "API connection could not be confirmed";
     if (mode) {
-      mode.textContent = connected ? (live ? "Live network mode" : "Heuristic mode") : "API unavailable";
+      mode.textContent = connected ? "API connected" : "API unavailable";
       mode.classList.toggle("success", connected);
       mode.classList.toggle("warning", !connected);
     }
