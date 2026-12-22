@@ -73,11 +73,12 @@
       <section class="page active" id="page-overview">
         <div class="page-heading"><div><div class="eyebrow">SECURITY WORKSPACE</div><h1>Link intelligence, <span>with clarity.</span></h1><p>Review a URL before you decide whether to open it.</p></div><button class="primary-button" data-go="inspect">＋ Inspect a link</button></div>
         <div class="notice"><span class="notice-icon">i</span><div><strong>URL analysis is active. Live page inspection is a separate step.</strong><p>The standard scan evaluates URL structure and configured security heuristics without opening the destination. DNS lookups, live redirects, TLS checks and external threat feeds are not part of this standard scan. Use Cloud browser scan separately for an approved live page snapshot.</p></div><span class="notice-state">CLEAR SCOPE</span></div>
-        <div class="metric-grid">
-          <article class="metric-card"><div class="metric-label">Inspections in this browser</div><div class="metric-value" id="metricTotal">0</div><div class="metric-foot">Local inspection history</div></article>
-          <article class="metric-card"><div class="metric-label">Confirmed threats</div><div class="metric-value">—</div><div class="metric-foot">No threat feed connected</div></article>
-          <article class="metric-card"><div class="metric-label">Analysis engine</div><div class="metric-value" id="engineStatus">Checking…</div><div class="metric-foot" id="engineStatusDetail">Checking DLI API connection</div></article>
-        </div>
+        <section class="dashboard-kpis" aria-label="Workspace metrics">
+          <article class="kpi-card"><div class="kpi-label">Total URL scans</div><div class="kpi-value" id="metricTotal">0</div><div class="kpi-foot">Saved in this browser</div></article>
+          <article class="kpi-card"><div class="kpi-label">High-risk assessments</div><div class="kpi-value" id="metricHighRisk">—</div><div class="kpi-foot" id="metricRiskFoot">Assessment data not available</div></article>
+          <article class="kpi-card"><div class="kpi-label">Browser inspections</div><div class="kpi-value" id="metricBrowser">0</div><div class="kpi-foot">Completed cloud snapshots</div></article>
+          <article class="kpi-card"><div class="kpi-label">Failed scans</div><div class="kpi-value" id="metricFailed">0</div><div class="kpi-foot">Timeouts and failed requests</div></article>
+        </section>
         <div class="content-grid">
           <article class="panel quick-panel"><div class="panel-heading"><div><h2>Start an inspection</h2><p>Paste the complete URL you want to review.</p></div><span class="step-number">01</span></div><form id="quickForm" class="url-form"><label for="quickUrl">URL to inspect</label><div class="url-input-wrap"><span>↗</span><input id="quickUrl" type="url" placeholder="https://example.com/path" autocomplete="url" required><button class="primary-button" type="submit">Review URL</button></div></form><div class="helper-line"><span>ⓘ</span> DLI analyzes URL indicators through its API. It does not open or fetch the destination in this standard scan.</div></article>
           <article class="panel status-panel"><div class="panel-heading"><div><h2>System status</h2><p>Current capabilities</p></div><span class="status-pill warning" id="systemModePill">Checking API</span></div><ul class="status-list">
@@ -87,6 +88,17 @@
 <li><button type="button" class="status-detail-trigger" data-status-title="Cloud browser scan" data-status-state="On-demand" data-status-message="Cloud browser scanning is a separate, manually requested workflow. It dispatches a temporary GitHub-hosted runner for HTTPS targets on the server allowlist. Public Facebook links are limited to public Page, profile and supported public post/video routes. Login, private content and restricted routes are not scanned. The workflow must be configured before requests can be queued."><span class="status-pending">↗</span><span>Cloud browser scan</span><b>On-demand</b><span class="status-open-hint">Details</span></button></li>
 </ul></article>
         </div>
+        <section class="dashboard-analytics" aria-label="Scan analytics">
+          <article class="panel analytics-panel">
+            <div class="panel-heading"><div><h2>Scan activity</h2><p>Daily URL scans from your saved browser history</p></div><span class="analytics-period">LAST 7 DAYS</span></div>
+            <div id="activityChart" class="activity-chart"><p class="empty-state">No scan activity recorded yet.</p></div>
+          </article>
+          <article class="panel analytics-panel risk-summary-panel">
+            <div class="panel-heading"><div><h2>Risk distribution</h2><p>Based on assessments saved in this browser</p></div></div>
+            <div id="riskDistribution" class="risk-distribution"><p class="empty-state">No assessment data available yet.</p></div>
+            <p class="analytics-disclaimer">Heuristic indicators only. This is not a threat-feed count or a safety certification.</p>
+          </article>
+        </section>
         <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent inspections</h2><p>Your local browser history</p></div><a href="#history" class="text-link" data-go="history">View history →</a></div><div id="recentList" class="empty-state">No inspections yet. Start by reviewing a URL above.</div></article>
       </section>
 
