@@ -432,7 +432,7 @@
 
   function renderOverviewAnalytics() {
     const highRisk = historyItems.filter(item => /HIGH|CRITICAL|SEVERE/i.test(String(item.scanLevel || ""))).length;
-    const assessed = historyItems.filter(item => item.scanLevel && item.scanLevel !== "UNSCORABLE").length;
+    const assessed = historyItems.filter(item => ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(String(item.scanLevel || "").toUpperCase())).length;
     const browser = historyItems.filter(item => item.browserStatus === "COMPLETED").length;
     const failed = historyItems.filter(item => /FAILED|TIMED OUT/.test(String(item.status || ""))).length;
     const highRiskValue = $("#metricHighRisk");
