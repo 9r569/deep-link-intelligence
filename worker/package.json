@@ -2,8 +2,10 @@
   "name": "dli-browser-worker-runtime",
   "version": "1.0.0",
   "private": true,
-  "description": "Pinned browser runtime dependency for DLI isolated inspection worker",
+  "description": "Pinned runtime dependencies for DLI isolated browser inspection worker",
   "dependencies": {
+    "fastify": "^5.2.1",
+    "ipaddr.js": "^2.2.0",
     "playwright": "1.55.0"
   }
 }
