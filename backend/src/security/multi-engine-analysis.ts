@@ -360,6 +360,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
         title: item.title,
         explanation: item.detail
       })),
+      failedEngines: failedEngineIds.map((engineId) => ({ engineId, failureCode: "ENGINE_EXECUTION_FAILED" as const })),
       recommendations,
       limitations: [
         "The submitted destination was not contacted, fetched, rendered or executed.",
