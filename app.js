@@ -431,6 +431,72 @@
     runForm($("#inspectUrl"), $("#inspectionResult"));
   });
 
+  const cloudScanForm = $("#cloudScanForm");
+  if (cloudScanForm) {
+    cloudScanForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const urlInput = $("#cloudScanUrl");
+      const tokenInput = $("#cloudScanToken");
+      const submitButton = $("#cloudScanSubmit");
+      const output = $("#cloudScanResult");
+      let parsed;
+      try { parsed = new URL(urlInput.value.trim()); }
+      catch { output.textContent = "Enter a valid HTTPS URL."; return; }
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+        output.textContent = "Only HTTPS URLs on the standard port are accepted. Embedded credentials are not allowed.";
+        return;
+      }
+      if (tokenInput.value.length < 32) {
+        output.textContent = "The dashboard access token must contain at least 32 characters.";
+        return;
+      }
+      submitButton.disabled = true;
+      submitButton.textContent = "Queueing scan…";
+      output.textContent = "Sending a protected request to DLI. The browser scan runs on a temporary GitHub-hosted runner.";
+      try {
+        const response = await fetch("/api/v1/browser-scans/dispatch", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-DLI-Scan-Token": tokenInput.value
+          },
+          body: JSON.stringify({ url: parsed.toString() }),
+          signal: AbortSignal.timeout(15000)
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const messages = {
+            401: "Access token was not accepted.",
+            403: "This hostname is not approved for scanning.",
+            422: "The URL failed the HTTPS target policy.",
+            429: "Too many scan requests. Wait before trying again.",
+            502: "GitHub Actions could not accept the scan request.",
+            503: "Cloud browser dispatch is not configured on the DLI server yet."
+          };
+          throw new Error(messages[response.status] || "The scan request could not be queued.");
+        }
+        output.replaceChildren();
+        const status = document.createElement("strong");
+        status.textContent = "Browser scan queued";
+        const detail = document.createElement("p");
+        detail.textContent = "Approved hostname: " + payload.targetHostname + (payload.workflowRunId ? " · Run #" + payload.workflowRunId : "");
+        const link = document.createElement("a");
+        link.href = payload.workflowUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open GitHub Actions run";
+        output.append(status, detail, link);
+        tokenInput.value = "";
+        showToast("Cloud browser scan queued.");
+      } catch (error) {
+        output.textContent = error.message || "Unable to queue the browser scan.";
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Start browser scan";
+      }
+    });
+  }
+
   $("#inspectForm").addEventListener("submit", event => {
     event.preventDefault();
     runForm($("#inspectUrl"), $("#inspectionResult"));
