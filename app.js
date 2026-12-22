@@ -401,7 +401,7 @@
     }
     target.className = "history-table";
     target.innerHTML = historyItems.slice(0, 4).map(item =>
-      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">Static scan</b></div>`
+      `<div class="provider-row"><span>${escapeHtml(item.host)}</span><span class="muted">${escapeHtml(formatDate(item.time))}</span><b class="muted">${escapeHtml(item.status || "Not inspected")}</b></div>`
     ).join("");
   }
 
@@ -414,13 +414,41 @@
     }
     target.className = "history-table";
     target.innerHTML = historyItems.map(item =>
-      `<div class="provider-row"><span><strong>${escapeHtml(item.host)}</strong><br><small class="muted">${escapeHtml(item.protocol)} · ${escapeHtml(formatDate(item.time))}</small></span><b class="muted">Not inspected</b></div>`
+      `<div class="provider-row"><span><strong>${escapeHtml(item.host)}</strong><br><small class="muted">${escapeHtml(item.protocol)} · ${escapeHtml(formatDate(item.time))}</small></span><b class="muted">${escapeHtml(item.status || "Not inspected")}</b></div>`
     ).join("");
   }
 
   function updateDashboard() {
     $("#metricTotal").textContent = String(historyItems.length);
     renderRecent();
+  }
+
+  function updateApiStatus(payload) {
+    const connected = payload?.status === "ok";
+    const live = connected && payload.scanMode === "LIVE_NETWORK";
+    const status = $("#apiConnectionStatus");
+    const engine = $("#engineStatus");
+    const detail = $("#engineStatusDetail");
+    const mode = $("#systemModePill");
+    if (status) {
+      status.textContent = connected ? (live ? "DLI API · LIVE MODE" : "DLI API · CONNECTED") : "DLI API · UNAVAILABLE";
+      status.classList.toggle("is-online", connected);
+      status.classList.toggle("is-offline", !connected);
+    }
+    if (engine) {
+      engine.textContent = !connected ? "Unavailable" : live ? "Live scan" : "Heuristic";
+      engine.classList.toggle("metric-offline", !connected);
+      engine.classList.toggle("metric-online", connected);
+    }
+    if (detail) {
+      const count = Number(payload?.configuredAnalysisEngines) || 0;
+      detail.textContent = !connected ? "API connection could not be confirmed" : live ? count + " analysis engines · isolated worker enabled" : count + " analysis engines · destination not fetched";
+    }
+    if (mode) {
+      mode.textContent = connected ? (live ? "Live mode" : "Heuristic mode") : "API unavailable";
+      mode.classList.toggle("success", connected);
+      mode.classList.toggle("warning", !connected);
+    }
   }
 
   $("#quickForm").addEventListener("submit", event => {
@@ -471,7 +499,7 @@
             422: "The URL failed the HTTPS target policy.",
             429: "Too many scan requests. Wait before trying again.",
             502: "GitHub Actions could not accept the scan request.",
-            503: "Cloud browser dispatch is not configured on the DLI server yet."
+            503: "Cloud browser scan setup is not complete on the DLI server yet. Standard URL analysis is still available."
           };
           throw new Error(messages[response.status] || "The scan request could not be queued.");
         }
@@ -481,10 +509,10 @@
         const detail = document.createElement("p");
         detail.textContent = "Approved hostname: " + payload.targetHostname + (payload.workflowRunId ? " · Run #" + payload.workflowRunId : "");
         const link = document.createElement("a");
-        link.href = payload.workflowUrl;
+        link.href = payload.workflowUrl || "https://github.com/9r569/deep-link-intelligence/actions/workflows/manual-browser-scan.yml";
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = "Open GitHub Actions run";
+        link.textContent = payload.workflowRunId ? "Open GitHub Actions run" : "Open browser scan workflow";
         output.append(status, detail, link);
         tokenInput.value = "";
         showToast("Cloud browser scan queued.");
@@ -611,6 +639,7 @@
           });
           const payload = await response.json().catch(() => ({}));
           if (response.ok && payload.status === "ok") {
+            updateApiStatus(payload);
             apiReady = true;
             if (startupStatus) startupStatus.textContent = "DLI services connected";
             if (startupDetail) startupDetail.textContent = "Connection established. Finishing startup animation...";
@@ -618,6 +647,7 @@
           }
           throw new Error("API health check returned an unavailable status.");
         } catch {
+          updateApiStatus(null);
           if (startupFinished) return;
           const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
           if (startupStatus) startupStatus.textContent = "Waking up DLI services...";
