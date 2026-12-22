@@ -358,3 +358,75 @@
   .history-heading-actions{align-items:flex-start;flex-direction:column}
   .history-heading-actions .secondary-button{width:100%}
 }
+
+
+/* Responsive device coverage: tablet, compact phones, touch input and landscape. */
+@media (min-width: 721px) and (max-width: 900px) {
+  .main { padding-left: 20px; padding-right: 20px; }
+  .sidebar { width: 210px; }
+  .main { margin-left: 210px; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .content-grid { grid-template-columns: minmax(0, 1fr); }
+  .history-toolbar { gap: 12px; }
+  .history-filter-field { width: min(220px, 40%); }
+}
+
+@media (min-width: 521px) and (max-width: 720px) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .content-grid { grid-template-columns: minmax(0, 1fr); }
+  .page-heading { gap: 14px; }
+  .history-toolbar { grid-template-columns: minmax(0, 1fr) minmax(170px, .7fr); }
+  .history-filter-field { width: auto; }
+}
+
+@media (max-width: 520px) {
+  .main { padding-left: 15px; padding-right: 15px; }
+  .topbar { margin-left: -15px; margin-right: -15px; padding-left: 15px; padding-right: 15px; }
+  .metric-grid { grid-template-columns: minmax(0, 1fr); }
+  .page-heading h1 { overflow-wrap: anywhere; }
+  .panel { min-width: 0; padding: 16px; }
+  .history-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .history-filter-field { width: 100%; }
+  .result-grid { grid-template-columns: minmax(84px, .38fr) minmax(0, 1fr); }
+  .result-grid > * { min-width: 0; overflow-wrap: anywhere; }
+  .footer { flex-wrap: wrap; }
+}
+
+@media (max-width: 360px) {
+  .main { padding-left: 12px; padding-right: 12px; }
+  .topbar { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
+  .page-heading h1 { font-size: 27px; letter-spacing: -1px; }
+  .panel { padding: 14px; }
+  .metric-card { padding: 15px; }
+  .notice { padding: 13px; gap: 9px; }
+  .url-input-wrap { padding-left: 9px; gap: 7px; }
+  .history-panel #historyList { padding-left: 13px; padding-right: 13px; }
+  .history-record-main strong { font-size: 14px; }
+}
+
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 721px) {
+  .sidebar { overflow-y: auto; }
+  .brand { padding-bottom: 20px; }
+  .tools-label { margin-top: 18px; }
+  .page { padding-top: 22px; }
+  .page-heading { margin-bottom: 18px; }
+  .topbar { min-height: 58px; height: 58px; }
+}
+
+@media (pointer: coarse) {
+  .nav-link, .menu-button, .theme-button,
+  .primary-button, .secondary-button,
+  .history-toolbar input, .history-toolbar select,
+  .url-input-wrap button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 720px) and (orientation: landscape) {
+  .sidebar { max-height: calc(100dvh - 64px); overflow-y: auto; }
+  .page { padding-top: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page { animation: none !important; }
+}
