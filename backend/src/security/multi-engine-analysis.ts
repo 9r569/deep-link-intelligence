@@ -280,7 +280,8 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
       : riskAssessment.level === "MEDIUM" ? "SUSPICIOUS" : "LOW_RISK";
 
   const completedEngines = executions.filter((item) => item.status === "COMPLETED").length;
-  const skippedEngines = executions.filter((item) => item.status === "SKIPPED_INVALID").length;\n  const failedEngines = executions.filter((item) => item.status === "FAILED").length;
+  const skippedEngines = executions.filter((item) => item.status === "SKIPPED_INVALID").length;
+  const failedEngines = executions.filter((item) => item.status === "FAILED").length;
   const performed = [
     validation.ok ? "URL syntax and hostname validation — passed" : "URL syntax validation — failed",
     ...executions.filter((item) => item.status === "COMPLETED")
