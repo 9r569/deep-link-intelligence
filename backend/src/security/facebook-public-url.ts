@@ -44,10 +44,11 @@ export function validatePublicFacebookUrl(url: URL): FacebookPublicUrlResult {
     "permalink.php", "story.php", "watch", "reel", "photo",
     "photos", "videos", "posts", "share"
   ]);
-  const first = segments[0];
+  const first = segments[0] ?? "";
   if (first === "groups" || first === "marketplace" || first === "events") {
     return { isFacebookHost: true, ok: false, code: "FACEBOOK_PRIVATE_ROUTE_BLOCKED" };
   }
+
   // Accept public Page/profile slugs and known post/media routes. Access
   // controls remain enforced by Facebook; DLI never logs in or bypasses them.
   if (publicContentRoutes.has(first) || /^[a-z0-9._-]{2,100}$/.test(first)) {
