@@ -61,3 +61,21 @@ test("scan results distinguish offline URL scoring from isolated browser inspect
   assert.match(js, /28_000/);
   assert.match(css, /\.browser-inspection-card/);
 });
+
+
+test("dashboard labels distinguish API availability, heuristic URL analysis and on-demand browser scans", () => {
+  assert.match(html, /id="apiConnectionStatus"/);
+  assert.match(html, /id="engineStatus"/);
+  assert.match(html, /Multi-engine URL analysis/);
+  assert.match(html, /Cloud browser scan/);
+  assert.match(html, /separate, manually requested workflow/i);
+  assert.match(js, /function updateApiStatus\(payload\)/);
+  assert.match(js, /payload\.scanMode === "LIVE_NETWORK"/);
+  assert.match(js, /workflowUrl \|\| "https:\/\/github\.com\/9r569\/deep-link-intelligence\/actions\/workflows\/manual-browser-scan\.yml"/);
+});
+
+test("history UI displays the actual saved scan status", () => {
+  assert.match(js, /item\.status \|\| "Not inspected"/);
+  assert.doesNotMatch(js, /<b class="muted">Static scan<\/b>/);
+  assert.doesNotMatch(js, /<b class="muted">Not inspected<\/b>/);
+});
