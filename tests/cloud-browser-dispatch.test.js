@@ -13,7 +13,7 @@ const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]
 test("cloud browser dispatch is protected, allowlisted and server-side", async (t) => {
   process.env.DLI_DASHBOARD_SCAN_TOKEN = "dashboard-test-token-".padEnd(40, "x");
   process.env.DLI_GITHUB_ACTIONS_TOKEN = "github-actions-test-token";
-  process.env.DLI_SCAN_ALLOWED_HOSTS = "approved.example, www.approved.example";
+  process.env.DLI_SCAN_ALLOWED_HOSTS = "example.com, www.example.com";
 
   let dispatchCalls = 0;
   global.fetch = async (url, options) => {
@@ -23,7 +23,7 @@ test("cloud browser dispatch is protected, allowlisted and server-side", async (
     assert.equal(options.headers.Authorization, "Bearer github-actions-test-token");
     assert.deepEqual(JSON.parse(options.body), {
       ref: "main",
-      inputs: { target_url: "https://approved.example/path" }
+      inputs: { target_url: "https://example.com/path" }
     });
     return new Response(JSON.stringify({
       workflow_run_id: 987654,
@@ -45,7 +45,7 @@ test("cloud browser dispatch is protected, allowlisted and server-side", async (
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/browser-scans/dispatch",
-      payload: { url: "https://approved.example/path" }
+      payload: { url: "https://example.com/path" }
     });
     assert.equal(response.statusCode, 401);
     assert.equal(dispatchCalls, 0);
@@ -56,7 +56,7 @@ test("cloud browser dispatch is protected, allowlisted and server-side", async (
       method: "POST",
       url: "/api/v1/browser-scans/dispatch",
       headers: { "x-dli-scan-token": process.env.DLI_DASHBOARD_SCAN_TOKEN },
-      payload: { url: "https://not-approved.example/" }
+      payload: { url: "https://not-example.com/" }
     });
     assert.equal(response.statusCode, 403);
     assert.equal(response.json().error, "TARGET_HOST_NOT_ALLOWLISTED");
@@ -68,14 +68,14 @@ test("cloud browser dispatch is protected, allowlisted and server-side", async (
       method: "POST",
       url: "/api/v1/browser-scans/dispatch",
       headers: { "x-dli-scan-token": process.env.DLI_DASHBOARD_SCAN_TOKEN },
-      payload: { url: "https://approved.example/path" }
+      payload: { url: "https://example.com/path" }
     });
     assert.equal(response.statusCode, 202);
     assert.deepEqual(response.json(), {
       status: "QUEUED",
       workflowRunId: 987654,
       workflowUrl: "https://github.com/9r569/deep-link-intelligence/actions/runs/987654",
-      targetHostname: "approved.example"
+      targetHostname: "example.com"
     });
     assert.equal(dispatchCalls, 1);
   });
