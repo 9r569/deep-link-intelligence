@@ -1,10 +1,12 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
+import { validateLiveNetworkTarget } from "./security/network-target-policy";
 import { scanUrlWithEngines } from "./security/multi-engine-analysis";
 
 const SERVICE_NAME = "deep-link-intelligence";
@@ -75,7 +77,7 @@ export function buildApp(): FastifyInstance {
         .header("Access-Control-Allow-Origin", origin)
         .header("Vary", "Origin")
         .header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        .header("Access-Control-Allow-Headers", "Content-Type")
+        .header("Access-Control-Allow-Headers", "Content-Type, X-DLI-Scan-Token")
         .header("Access-Control-Max-Age", "600");
     }
     if (request.method === "OPTIONS") {
@@ -258,6 +260,101 @@ export function buildApp(): FastifyInstance {
           code: "WORKER_UNAVAILABLE"
         }
       };
+    }
+  });
+
+
+  // Dispatch browser scans to an ephemeral GitHub-hosted runner. The GitHub
+  // credential is server-only; the operator supplies a separate dashboard
+  // access token per request, which is never persisted by the frontend.
+  const scanDispatchBuckets = new Map<string, RateLimitBucket>();
+  app.post<{ Body: { url: string } }>("/api/v1/browser-scans/dispatch", {
+    onRequest: async (request, reply) => {
+      const now = Date.now();
+      const key = request.ip;
+      let bucket = scanDispatchBuckets.get(key);
+      if (!bucket || bucket.resetAt <= now) {
+        if (scanDispatchBuckets.size >= VALIDATION_RATE_MAX_KEYS) {
+          for (const [address, entry] of scanDispatchBuckets) {
+            if (entry.resetAt <= now) scanDispatchBuckets.delete(address);
+          }
+        }
+        if (!scanDispatchBuckets.has(key) && scanDispatchBuckets.size >= VALIDATION_RATE_MAX_KEYS) {
+          reply.header("Retry-After", "60");
+          return reply.code(503).send({ error: "RATE_LIMIT_CAPACITY" });
+        }
+        bucket = { count: 0, resetAt: now + VALIDATION_RATE_WINDOW_MS };
+        scanDispatchBuckets.set(key, bucket);
+      }
+      bucket.count += 1;
+      if (bucket.count > 3) {
+        reply.header("Retry-After", String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+        return reply.code(429).send({ error: "RATE_LIMITED" });
+      }
+
+      const expected = process.env.DLI_DASHBOARD_SCAN_TOKEN || "";
+      const supplied = request.headers["x-dli-scan-token"];
+      const suppliedToken = typeof supplied === "string" ? supplied : "";
+      const expectedBytes = Buffer.from(expected);
+      const suppliedBytes = Buffer.from(suppliedToken);
+      const authorized = expectedBytes.length >= 32 &&
+        suppliedBytes.length === expectedBytes.length &&
+        timingSafeEqual(suppliedBytes, expectedBytes);
+      if (!authorized) return reply.code(401).send({ error: "UNAUTHORIZED" });
+    },
+    schema: {
+      body: {
+        type: "object",
+        additionalProperties: false,
+        required: ["url"],
+        properties: { url: { type: "string", minLength: 1, maxLength: 2048 } }
+      }
+    }
+  }, async (request, reply) => {
+    const githubToken = process.env.DLI_GITHUB_ACTIONS_TOKEN || "";
+    const allowedHosts = (process.env.DLI_SCAN_ALLOWED_HOSTS || "")
+      .split(",").map((host) => host.trim().toLowerCase().replace(/\\.$/, "")).filter(Boolean);
+    if (!githubToken || githubToken.length < 20 || allowedHosts.length === 0) {
+      return reply.code(503).send({ error: "BROWSER_SCAN_DISPATCH_NOT_CONFIGURED" });
+    }
+
+    const target = validateLiveNetworkTarget(request.body.url);
+    if (!target.ok) return reply.code(422).send({ error: target.code });
+    if (!allowedHosts.includes(target.hostname)) {
+      return reply.code(403).send({ error: "TARGET_HOST_NOT_ALLOWLISTED" });
+    }
+
+    try {
+      const githubResponse = await fetch(
+        "https://api.github.com/repos/9r569/deep-link-intelligence/actions/workflows/manual-browser-scan.yml/dispatches",
+        {
+          method: "POST",
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + githubToken,
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ ref: "main", inputs: { target_url: target.url.toString() } }),
+          signal: AbortSignal.timeout(10_000)
+        }
+      );
+      if (!githubResponse.ok) {
+        request.log.error({ statusCode: githubResponse.status }, "GitHub Actions dispatch rejected");
+        return reply.code(502).send({ error: "GITHUB_DISPATCH_FAILED" });
+      }
+      const dispatch = await githubResponse.json().catch(() => ({})) as {
+        workflow_run_id?: number;
+        html_url?: string;
+      };
+      return reply.code(202).send({
+        status: "QUEUED",
+        workflowRunId: dispatch.workflow_run_id ?? null,
+        workflowUrl: dispatch.html_url || "https://github.com/9r569/deep-link-intelligence/actions/workflows/manual-browser-scan.yml",
+        targetHostname: target.hostname
+      });
+    } catch {
+      return reply.code(502).send({ error: "GITHUB_DISPATCH_UNAVAILABLE" });
     }
   });
 

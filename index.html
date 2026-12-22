@@ -93,6 +93,18 @@
       <section class="page" id="page-inspect">
         <div class="page-heading"><div><div class="eyebrow">URL ANALYSIS</div><h1>Inspect a <span>link.</span></h1><p>Start with a URL. It is sent to the DLI API for syntax validation only; the target website is never opened or fetched.</p></div></div>
         <article class="panel inspect-panel"><div class="panel-heading"><div><h2>New URL inspection</h2><p>Enter the full address, including https:// where applicable.</p></div><span class="step-number">01</span></div><form id="inspectForm" class="inspect-form"><label for="inspectUrl">Website URL</label><div class="url-input-wrap"><span>↗</span><input id="inspectUrl" type="url" placeholder="https://example.com/login" autocomplete="url" required><button class="primary-button" type="submit">Analyze URL</button></div><div class="form-hint">Do not enter passwords, one-time codes, private tokens or other secrets.</div></form><div id="inspectionResult" class="result-area" aria-live="polite"></div></article>
+        <article class="panel cloud-scan-panel">
+          <div class="panel-heading"><div><h2>Cloud browser scan</h2><p>Run a temporary isolated browser inspection on an approved HTTPS domain.</p></div><span class="status-pill warning">GitHub runner</span></div>
+          <form id="cloudScanForm" class="cloud-scan-form">
+            <label for="cloudScanUrl">HTTPS URL to inspect</label>
+            <div class="url-input-wrap"><span>↗</span><input id="cloudScanUrl" type="url" placeholder="https://your-approved-domain.com/" autocomplete="url" required></div>
+            <label for="cloudScanToken">Dashboard access token</label>
+            <input id="cloudScanToken" class="cloud-scan-token" type="password" minlength="32" autocomplete="off" placeholder="Enter the scan access token" required>
+            <p class="form-hint">The token is sent only to the DLI API for this request. It is not saved in browser storage. Only domains approved by the server allowlist can be scanned.</p>
+            <button id="cloudScanSubmit" class="primary-button" type="submit">Start browser scan</button>
+          </form>
+          <div id="cloudScanResult" class="cloud-scan-result" aria-live="polite"></div>
+        </article>
         <div class="safety-note"><strong>What this workspace can and cannot tell you</strong><p>It can identify malformed URLs and display basic parsed components. It cannot determine the reputation, ownership, destination behavior or safety of a remote website. A valid URL is not necessarily a safe URL.</p></div>
       </section>
 
