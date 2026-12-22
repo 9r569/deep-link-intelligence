@@ -2387,3 +2387,546 @@ pre, code, .result-grid, .result-grid > *, .cloud-scan-result, .browser-inspecti
   }
 
 }
+
+/* ==========================================================================
+   RESPONSIVE LAYOUT SYSTEM
+   Breakpoints: wide desktop > 1200, compact desktop 901-1200,
+   tablet 721-900, mobile <= 720, compact mobile <= 520.
+   Keep this section last so viewport-specific rules have one clear home.
+   ========================================================================== */
+
+/* Shared sizing safeguards: allow grid and flex children to shrink naturally. */
+.app-shell,
+.sidebar,
+.main,
+.page,
+.page-heading,
+.content-grid,
+.metric-grid,
+.help-grid,
+.panel,
+.panel-heading,
+.notice,
+.result-card,
+.result-grid,
+.history-panel,
+.history-toolbar,
+.history-record,
+.history-record-main,
+.engine-card-grid,
+.engine-card {
+  min-width: 0;
+}
+
+.page-heading > div,
+.panel-heading > div,
+.notice > div,
+.history-record-main {
+  min-width: 0;
+}
+
+.page-heading p,
+.panel-heading p,
+.notice p,
+.muted,
+.setting-row p,
+.history-record-main strong,
+.result-grid > *,
+.cloud-scan-result,
+.browser-limitations {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+img,
+video,
+canvas,
+iframe {
+  display: block;
+  max-width: 100%;
+}
+
+/* Wide desktop */
+@media (min-width: 1201px) {
+  .main {
+    padding-left: clamp(32px, 3.2vw, 56px);
+    padding-right: clamp(32px, 3.2vw, 56px);
+  }
+
+  .content-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Compact desktop and small laptops */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .sidebar {
+    width: 230px;
+  }
+
+  .main {
+    margin-left: 230px;
+    padding-left: 26px;
+    padding-right: 26px;
+  }
+
+  .content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .panel {
+    padding: 21px;
+  }
+}
+
+/* Tablet */
+@media (min-width: 721px) and (max-width: 900px) {
+  .sidebar {
+    width: 210px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .main {
+    margin-left: 210px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .brand {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .nav-link {
+    gap: 9px;
+    padding-left: 9px;
+    padding-right: 9px;
+    font-size: 13px;
+  }
+
+  .content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .help-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-toolbar {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .history-filter-field {
+    width: min(220px, 42%);
+  }
+
+  .page-heading {
+    align-items: flex-start;
+  }
+
+  .page-heading h1 {
+    font-size: clamp(28px, 4vw, 36px);
+  }
+}
+
+/* Phones and narrow tablets */
+@media (max-width: 720px) {
+  .sidebar {
+    top: var(--header-height, 64px);
+    bottom: 0;
+    height: calc(100dvh - var(--header-height, 64px));
+    max-height: calc(100vh - var(--header-height, 64px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .main {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  /* Negative margins intentionally let the header span the padded main area. */
+  .topbar {
+    width: auto;
+    min-width: 0;
+    margin-left: -18px;
+    margin-right: -18px;
+    padding-left: 18px;
+    padding-right: 18px;
+    gap: 10px;
+  }
+
+  .breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .environment {
+    font-size: 8px;
+    letter-spacing: .5px;
+    white-space: nowrap;
+  }
+
+  .page {
+    padding-top: 28px;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .page-heading h1 {
+    max-width: 100%;
+    font-size: clamp(28px, 7vw, 36px);
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+  }
+
+  .page-heading p,
+  .panel-heading p {
+    font-size: 14px;
+  }
+
+  .page-heading > .primary-button,
+  .page-heading > .secondary-button {
+    align-self: stretch;
+    width: 100%;
+  }
+
+  .panel {
+    padding: 18px;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .metric-card {
+    padding: 17px;
+  }
+
+  .content-grid,
+  .help-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notice {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 15px;
+  }
+
+  .notice-state {
+    display: none;
+  }
+
+  .url-input-wrap {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .url-input-wrap input {
+    flex: 1 1 0;
+    min-width: 0;
+    width: 0;
+  }
+
+  .url-input-wrap button {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
+  .cloud-scan-token {
+    width: 100%;
+  }
+
+  .cloud-scan-form .primary-button {
+    width: 100%;
+  }
+
+  .history-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+    padding: 17px;
+  }
+
+  .history-search-field,
+  .history-filter-field {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .history-toolbar input,
+  .history-toolbar select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .history-panel #historyList {
+    padding-left: 17px;
+    padding-right: 17px;
+  }
+
+  .history-record {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .history-status {
+    white-space: normal;
+  }
+
+  .result-grid {
+    grid-template-columns: minmax(0, .42fr) minmax(0, 1fr);
+  }
+
+  .footer {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    line-height: 1.6;
+  }
+
+  .status-list li button {
+    min-height: 46px;
+    gap: 9px;
+    padding: 9px 5px;
+  }
+
+  .status-open-hint {
+    display: none;
+  }
+
+  .engine-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Larger phones: keep summary cards side-by-side, stack the form controls. */
+@media (min-width: 521px) and (max-width: 720px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, .72fr);
+    align-items: end;
+  }
+
+  .history-filter-field {
+    width: auto;
+  }
+}
+
+/* Small phones */
+@media (max-width: 520px) {
+  .main {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+
+  .topbar {
+    margin-left: -15px;
+    margin-right: -15px;
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+
+  .metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric-card {
+    padding: 17px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .panel-heading {
+    gap: 10px;
+  }
+
+  .panel-heading h2,
+  .panel h2 {
+    font-size: 16px;
+  }
+
+  .result-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .result-grid span:nth-child(odd) {
+    margin-top: 7px;
+  }
+
+  .history-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .history-heading-actions {
+    width: 100%;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .history-heading-actions .secondary-button {
+    width: 100%;
+  }
+
+  .top-actions {
+    gap: 6px;
+  }
+
+  .environment {
+    display: none;
+  }
+
+  .footer {
+    font-size: 9px;
+  }
+
+  .status-details-dialog {
+    width: calc(100vw - 28px);
+    max-width: none;
+    padding: 17px;
+  }
+
+  .engine-card {
+    min-height: 0;
+  }
+}
+
+/* Very narrow phones (320-360px) */
+@media (max-width: 360px) {
+  .main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .topbar {
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+
+  .menu-button,
+  .theme-button {
+    flex: 0 0 34px;
+  }
+
+  .page-heading h1 {
+    font-size: 27px;
+    letter-spacing: -1px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .metric-card {
+    padding: 15px;
+  }
+
+  .notice {
+    padding: 13px;
+  }
+
+  .url-input-wrap {
+    gap: 7px;
+    padding-left: 9px;
+  }
+
+  .history-panel #historyList {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+
+  .status-list li button {
+    gap: 7px;
+    font-size: 13px;
+  }
+}
+
+/* Short landscape screens */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 560px) {
+  .sidebar {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .page {
+    padding-top: 20px;
+  }
+
+  .page-heading {
+    margin-bottom: 18px;
+  }
+
+  .topbar {
+    min-height: 58px;
+    height: 58px;
+  }
+}
+
+/* Touch targets and motion preferences */
+@media (pointer: coarse) {
+  .nav-link,
+  .menu-button,
+  .theme-button,
+  .primary-button,
+  .secondary-button,
+  .history-toolbar input,
+  .history-toolbar select,
+  .url-input-wrap button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .sidebar,
+  .sidebar-overlay {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
