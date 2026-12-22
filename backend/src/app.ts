@@ -1,10 +1,11 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isIP } from "node:net";
+import ipaddr from "ipaddr.js";
 import { createDatabasePool } from "./database/pool";
 import { validateSubmittedUrl } from "./security/url-validation";
 import { scanUrlWithEngines } from "./security/multi-engine-analysis";
-import { scanUrlLive } from "./security/live-network-scan";
 
 const SERVICE_NAME = "deep-link-intelligence";
 const API_VERSION = "v1";
@@ -22,7 +23,23 @@ export function buildApp(): FastifyInstance {
   const pool = createDatabasePool();
   const databaseConfigured = pool !== null;
   // Live egress remains opt-in until the API/worker network boundary is deployed.
-  const liveScanningEnabled = process.env.DLI_LIVE_SCANNING_ENABLED === "true";
+  const scanWorkerUrl = process.env.DLI_SCAN_WORKER_URL?.trim().replace(/\/$/, "");
+  const scanWorkerToken = process.env.DLI_SCAN_WORKER_TOKEN;
+  let workerUrlValid = false;
+  try {
+    const parsedWorkerUrl = new URL(scanWorkerUrl || "");
+    const workerHost = parsedWorkerUrl.hostname;
+    const workerRange = isIP(workerHost) === 0 ? "unresolved" : ipaddr.process(workerHost).range();
+    workerUrlValid = (parsedWorkerUrl.protocol === "http:" || parsedWorkerUrl.protocol === "https:") &&
+      !parsedWorkerUrl.username && !parsedWorkerUrl.password && !parsedWorkerUrl.search && !parsedWorkerUrl.hash &&
+      ["private", "loopback", "uniqueLocal"].includes(workerRange);
+  } catch {
+    workerUrlValid = false;
+  }
+  // Never run destination networking inside the public API process. Active
+  // inspection is available only through the authenticated isolated worker.
+  const liveScanningEnabled = process.env.DLI_LIVE_SCANNING_ENABLED === "true" &&
+    workerUrlValid && typeof scanWorkerToken === "string" && scanWorkerToken.length >= 32;
 
   // Per-process abuse control. Production deployments with multiple API
   // replicas must additionally enforce a shared edge/gateway rate limit.
@@ -120,7 +137,8 @@ export function buildApp(): FastifyInstance {
     configuredAnalysisEngines: 10,
     scanMode: liveScanningEnabled ? "LIVE_NETWORK" : "STATIC_ONLY",
     database: databaseConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
-    remoteFetching: liveScanningEnabled
+    remoteFetching: liveScanningEnabled,
+    browserInspection: liveScanningEnabled ? "CONFIGURED" : "NOT_CONFIGURED"
   }));
 
   // Readiness: confirms required infrastructure is available.
@@ -185,9 +203,63 @@ export function buildApp(): FastifyInstance {
         properties: { url: { type: "string", minLength: 1, maxLength: 2048 } }
       }
     }
-  }, async (request) => liveScanningEnabled
-    ? scanUrlLive(request.body.url)
-    : scanUrlWithEngines(request.body.url));
+  }, async (request) => {
+    const offlineResult = scanUrlWithEngines(request.body.url);
+    if (!liveScanningEnabled || !scanWorkerUrl || !scanWorkerToken) return offlineResult;
+
+    try {
+      const workerResponse = await fetch(scanWorkerUrl + "/internal/v1/inspect", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + scanWorkerToken
+        },
+        body: JSON.stringify({ url: request.body.url }),
+        signal: AbortSignal.timeout(22_000)
+      });
+      if (!workerResponse.ok) {
+        return {
+          ...offlineResult,
+          browserInspection: {
+            status: workerResponse.status === 429 ? "BUSY" : "FAILED",
+            code: workerResponse.status === 429 ? "WORKER_BUSY" : "WORKER_UNAVAILABLE"
+          }
+        };
+      }
+      const browserInspection: unknown = await workerResponse.json();
+      const browserStatus = typeof browserInspection === "object" && browserInspection !== null &&
+        "status" in browserInspection && typeof browserInspection.status === "string"
+        ? browserInspection.status
+        : "FAILED";
+      const browserCompleted = browserStatus === "COMPLETED";
+      return {
+        ...offlineResult,
+        browserInspection,
+        report: {
+          ...offlineResult.report,
+          coverage: {
+            ...offlineResult.report.coverage,
+            performed: browserCompleted
+              ? [...offlineResult.report.coverage.performed, "Authenticated isolated browser worker — completed"]
+              : offlineResult.report.coverage.performed,
+            notPerformed: browserCompleted
+              ? offlineResult.report.coverage.notPerformed.filter((item) =>
+                  item !== "Isolated browser rendering and JavaScript inspection"
+                )
+              : offlineResult.report.coverage.notPerformed
+          }
+        }
+      };
+    } catch {
+      return {
+        ...offlineResult,
+        browserInspection: {
+          status: "FAILED",
+          code: "WORKER_UNAVAILABLE"
+        }
+      };
+    }
+  });
 
   // Preliminary validation only: this route never resolves DNS or contacts
   // the supplied destination. A valid result is not a safety verdict.

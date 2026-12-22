@@ -14,6 +14,7 @@ test("health endpoint reports static scanner configuration", async () => {
     assert.equal(response.json().scanMode, "STATIC_ONLY");
     assert.equal(response.json().database, "NOT_CONFIGURED");
     assert.equal(response.json().remoteFetching, false);
+    assert.equal(response.json().browserInspection, "NOT_CONFIGURED");
   } finally {
     await app.close();
   }
@@ -212,5 +213,71 @@ test("unexpected internal errors never expose exception messages", async () => {
     assert.equal(response.body.includes(secretMarker), false);
   } finally {
     await app.close();
+  }
+});
+
+test("active scanning remains disabled when only the legacy toggle is set", async () => {
+  const previous = {
+    enabled: process.env.DLI_LIVE_SCANNING_ENABLED,
+    workerUrl: process.env.DLI_SCAN_WORKER_URL,
+    token: process.env.DLI_SCAN_WORKER_TOKEN
+  };
+  process.env.DLI_LIVE_SCANNING_ENABLED = "true";
+  delete process.env.DLI_SCAN_WORKER_URL;
+  delete process.env.DLI_SCAN_WORKER_TOKEN;
+  const app = buildApp();
+  try {
+    const health = await app.inject({ method: "GET", url: "/api/health" });
+    assert.equal(health.json().scanMode, "STATIC_ONLY");
+    assert.equal(health.json().remoteFetching, false);
+    assert.equal(health.json().browserInspection, "NOT_CONFIGURED");
+  } finally {
+    await app.close();
+    if (previous.enabled === undefined) delete process.env.DLI_LIVE_SCANNING_ENABLED; else process.env.DLI_LIVE_SCANNING_ENABLED = previous.enabled;
+    if (previous.workerUrl === undefined) delete process.env.DLI_SCAN_WORKER_URL; else process.env.DLI_SCAN_WORKER_URL = previous.workerUrl;
+    if (previous.token === undefined) delete process.env.DLI_SCAN_WORKER_TOKEN; else process.env.DLI_SCAN_WORKER_TOKEN = previous.token;
+  }
+});
+
+test("API forwards active inspection only to a configured authenticated worker", async () => {
+  const http = require("node:http");
+  const previous = {
+    enabled: process.env.DLI_LIVE_SCANNING_ENABLED,
+    workerUrl: process.env.DLI_SCAN_WORKER_URL,
+    token: process.env.DLI_SCAN_WORKER_TOKEN
+  };
+  const token = "phase-three-test-token-".padEnd(48, "x");
+  const worker = http.createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", chunk => { body += chunk; });
+    request.on("end", () => {
+      assert.equal(request.url, "/internal/v1/inspect");
+      assert.equal(request.headers.authorization, "Bearer " + token);
+      assert.equal(JSON.parse(body).url, "https://example.com/");
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ status: "COMPLETED", engine: "DLI_ISOLATED_BROWSER_V1" }));
+    });
+  });
+  await new Promise(resolve => worker.listen(0, "127.0.0.1", resolve));
+  process.env.DLI_LIVE_SCANNING_ENABLED = "true";
+  process.env.DLI_SCAN_WORKER_URL = "http://127.0.0.1:" + worker.address().port;
+  process.env.DLI_SCAN_WORKER_TOKEN = token;
+  const app = buildApp();
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/urls/scan",
+      payload: { url: "https://example.com/" }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().browserInspection.status, "COMPLETED");
+    assert.ok(response.json().report.coverage.performed.some(item => item.includes("isolated browser worker")));
+  } finally {
+    await app.close();
+    await new Promise(resolve => worker.close(resolve));
+    if (previous.enabled === undefined) delete process.env.DLI_LIVE_SCANNING_ENABLED; else process.env.DLI_LIVE_SCANNING_ENABLED = previous.enabled;
+    if (previous.workerUrl === undefined) delete process.env.DLI_SCAN_WORKER_URL; else process.env.DLI_SCAN_WORKER_URL = previous.workerUrl;
+    if (previous.token === undefined) delete process.env.DLI_SCAN_WORKER_TOKEN; else process.env.DLI_SCAN_WORKER_TOKEN = previous.token;
   }
 });

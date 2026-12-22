@@ -2,17 +2,20 @@
 
 ## Status
 
-This milestone provides a Docker network topology and a hardened egress-proxy
-container profile. The proxy now has deterministic, configurable IPv4 addresses
-so a host-specific firewall policy can refer to exact network boundaries.
-
-It does **not** deploy a browser worker, install host firewall rules, or prove
-runtime network isolation. Remote fetching must remain disabled.
+Phase 3 now adds an authenticated Playwright browser-worker implementation and
+a Compose topology for API, worker and egress proxy. The worker is not yet
+deployed or verified on a production Linux host. No host firewall rules have
+been installed. Remote fetching must remain disabled until the host-dependent
+acceptance gates at the end of this document pass.
 
 ## Network topology
 
 ```text
-Future disposable browser worker
+Public API
+    |
+    | worker_control (internal; API -> worker TCP/8080 only by host policy)
+    v
+Isolated browser worker
     |
     | only attached to worker_internal (internal: true)
     v
@@ -26,8 +29,10 @@ Public network (proxy application permits CONNECT TCP/443 only)
 Compose file: `compose.egress.yml`.
 
 - `worker_internal` is a Docker bridge network marked `internal: true`.
-- A future worker must attach only to `worker_internal`.
+- The browser worker attaches only to `worker_internal` and the separate internal `worker_control` network. It has no public-egress network attachment.
+- The API attaches to `worker_control` and its own `api_egress` network.
 - The proxy attaches to both `worker_internal` and `proxy_egress`.
+- Host firewall policy must allow API -> worker TCP/8080 and deny new worker -> API connections on the control network.
 - The proxy port is exposed only inside Compose; there is no host `ports:`
   publication.
 - The proxy uses explicit static IPv4 addresses. Defaults are:
@@ -286,3 +291,39 @@ The collected report is the required input for preparing a deployment-specific
 firewall ruleset and rollback plan. Until that report is reviewed, no
 production firewall rules should be generated with assumed interface names,
 subnets, routes, or firewall-manager ownership.
+
+
+## Phase 3 browser worker controls
+
+The implementation is in `backend/src/security/browser-inspection.ts` and
+`backend/src/browser-worker-server.ts`. It uses Playwright 1.55.0 and runs a
+single scan at a time, creating a new context per scan. It blocks HTTP,
+HTTPS-to-HTTP redirects, non-GET/HEAD methods, WebSockets, downloads, service
+workers, images, media and fonts. TLS certificate verification is enabled.
+Chromium is configured to use the egress proxy's literal private IP and to
+return `NOTFOUND` for all other local hostname resolutions, so destination DNS
+is handled by the proxy rather than the browser worker.
+
+The worker endpoint requires a constant-time compared Bearer token of at least
+32 characters. The token must be generated privately and supplied through the
+local Compose `.env`; never commit it. The API forwards scan requests to the
+worker only when the live-scan toggle, worker URL and sufficiently long token
+are all configured. The API itself no longer invokes a direct destination
+network scanner.
+
+The Compose topology now includes an internal control network separate from
+the worker/proxy network. This does not by itself create directional isolation:
+the host firewall must allow API-initiated TCP/8080 to the worker and deny new
+worker-initiated connections to the API. The browser worker must never be
+attached to `api_egress` or `proxy_egress`.
+
+See `docs/phase-3-network-inspection.md` for policy details and the remaining
+host-dependent deployment gate. CI policy and API integration tests do not
+substitute for live Chromium, proxy and host-firewall acceptance testing.
+
+
+### Chromium sandbox mode
+
+The Compose default is `DLI_CHROMIUM_SANDBOX=true`. The worker fails the browser launch if the host cannot support Chromium's internal sandbox; it does not silently downgrade. The GitHub-hosted CI runner currently cannot satisfy Chromium's user-namespace sandbox under the restricted container profile, so the CI smoke test explicitly sets `DLI_CHROMIUM_SANDBOX=false` and verifies only the container-only fallback. The result reports `browserSandbox: DISABLED_CONTAINER_ONLY` and adds a limitation. Do not set the variable to false in production without a separately reviewed stronger isolation runtime (for example, gVisor/Kata) and an explicit security acceptance decision.
+
+The worker also captures the shared API token in the server closure and removes it from `process.env` before starting the listener. Chromium is launched with a minimal environment that excludes the worker token.

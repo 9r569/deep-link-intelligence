@@ -17,7 +17,7 @@ concurrency:
 jobs:
   frontend-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,9 +31,61 @@ jobs:
         run: npm test
 
       - name: Validate isolated egress Compose configuration
+        env:
+          DLI_SCAN_WORKER_TOKEN: ci-only-placeholder-token-not-a-secret-000000000000000000000000000000000000
         run: docker compose -f compose.egress.yml config --quiet
       - name: Build hardened egress proxy image
         run: docker build -f backend/Dockerfile -t dli-egress-proxy:ci .
+      - name: Build isolated browser worker image
+        run: docker build -f backend/Dockerfile.browser-worker -t dli-browser-worker:ci .
+      - name: Verify browser worker starts as non-root in CI container-only fallback mode
+        env:
+          DLI_SCAN_WORKER_TOKEN: ci-only-placeholder-token-not-a-secret-000000000000000000000000000000000000
+          DLI_EGRESS_PROXY_URL: http://172.30.240.2:3128
+          DLI_CHROMIUM_SANDBOX: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id="$(docker run -d \
+            --network none \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m \
+            --shm-size 512m \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 256 \
+            --memory 1536m \
+            --cpus 1.50 \
+            -e DLI_SCAN_WORKER_TOKEN \
+            -e DLI_EGRESS_PROXY_URL \
+            -e DLI_CHROMIUM_SANDBOX \
+            dli-browser-worker:ci)"
+          cleanup() {
+            docker rm -f "$container_id" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in {1..30}; do
+            if docker inspect -f '{{.State.Running}}' "$container_id" 2>/dev/null | grep -q true &&
+              docker exec "$container_id" node -e 'fetch("http://127.0.0.1:8080/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'; then
+              ready=1
+              break
+            fi
+            if ! docker inspect -f '{{.State.Running}}' "$container_id" 2>/dev/null | grep -q true; then
+              docker logs "$container_id" || true
+              exit 1
+            fi
+            sleep 1
+          done
+          if test "$ready" -ne 1; then docker logs "$container_id" || true; exit 1; fi
+          docker exec "$container_id" node -e '
+            const { chromium } = require("playwright");
+            if (process.getuid() === 0) process.exit(1);
+            chromium.launch({ headless: true, chromiumSandbox: false })
+              .then(async browser => { await browser.close(); process.exit(0); })
+              .catch(error => { process.stderr.write(String(error && error.stack || error)); process.exit(1); });
+          '
       - name: Verify proxy image runs as non-root under a restricted container profile
         shell: bash
         run: |
@@ -73,6 +125,59 @@ jobs:
           '
       - name: Verify worker internal network blocks direct IPv4 and IPv6 egress
         run: bash deploy/network-tests/worker-internal-smoke.sh
+      - name: Verify end-to-end HTTPS scan through API, browser worker and egress proxy
+        env:
+          DLI_SCAN_WORKER_TOKEN: ci-only-placeholder-token-not-a-secret-000000000000000000000000000000000000
+          DLI_CHROMIUM_SANDBOX: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker compose -f compose.egress.yml down --remove-orphans >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker compose -f compose.egress.yml up -d --build
+          ready=0
+          for attempt in {1..45}; do
+            if curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if test "$ready" -ne 1; then
+            docker compose -f compose.egress.yml ps
+            docker compose -f compose.egress.yml logs --no-color
+            exit 1
+          fi
+
+          result="$(curl --silent --show-error --fail \
+            -H 'content-type: application/json' \
+            -d '{"url":"https://example.com/"}' \
+            http://127.0.0.1:3000/api/v1/urls/scan)"
+          printf '%s' "$result" | node -e '
+            let raw = "";
+            process.stdin.setEncoding("utf8");
+            process.stdin.on("data", chunk => raw += chunk);
+            process.stdin.on("end", () => {
+              const result = JSON.parse(raw);
+              const browser = result.browserInspection;
+              if (!browser || browser.status !== "COMPLETED") {
+                process.stderr.write(JSON.stringify(browser || result, null, 2));
+                process.exit(1);
+              }
+              if (browser.dns !== "ENFORCED_BY_EGRESS_PROXY" || browser.http !== "COMPLETED") {
+                process.stderr.write(JSON.stringify(browser, null, 2));
+                process.exit(1);
+              }
+              if (browser.finalHostname !== "example.com" || browser.statusCode !== 200) {
+                process.stderr.write(JSON.stringify(browser, null, 2));
+                process.exit(1);
+              }
+              if (browser.browserSandbox !== "DISABLED_CONTAINER_ONLY") process.exit(1);
+            });
+          '
       - name: Validate read-only firewall audit script syntax
         run: bash -n deploy/firewall/audit-host-prerequisites.sh
       - name: Validate read-only host discovery script syntax
