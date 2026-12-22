@@ -208,6 +208,40 @@
       : '<p class="muted">None recorded.</p>';
     const coverage = report.coverage || {};
     const reportEvidence = Array.isArray(report.findingEvidence) ? report.findingEvidence : [];
+    const browser = scan.browserInspection && typeof scan.browserInspection === "object" ? scan.browserInspection : null;
+    const browserStatus = String(browser?.status || "NOT_CONFIGURED");
+    const browserCompleted = browserStatus === "COMPLETED";
+    const browserIndicators = browser?.indicators || {};
+    const browserRows = [
+      ["DNS validation", browser?.dns || "NOT_PERFORMED"],
+      ["HTTP retrieval", browser?.http || "NOT_PERFORMED"],
+      ["TLS certificate", browser?.tls || "NOT_PERFORMED"],
+      ["Redirects followed", Number(browser?.redirects) || 0],
+      ["Final hostname", browser?.finalHostname || "—"],
+      ["HTTP status", browser?.statusCode ?? "—"],
+      ["Password fields", Number(browserIndicators.passwordFields) || 0],
+      ["Forms", Number(browserIndicators.forms) || 0],
+      ["External form actions", Number(browserIndicators.externalFormActions) || 0],
+      ["External links", Number(browserIndicators.externalLinks) || 0],
+      ["Iframes", Number(browserIndicators.iframeCount) || 0],
+      ["Scripts", Number(browserIndicators.scriptCount) || 0]
+    ];
+    const browserMarkup = `<section class="browser-inspection-card" aria-label="Isolated browser inspection">
+      <div class="result-title"><strong>Isolated browser inspection</strong><span class="status-pill ${browserCompleted ? "success" : "warning"}">${escapeHtml(browserStatus.replaceAll("_", " "))}</span></div>
+      <p class="muted">${browserCompleted
+        ? "The destination was opened through the controlled HTTPS egress proxy. This is a bounded page snapshot, not a malware verdict."
+        : browserStatus === "NOT_CONFIGURED"
+          ? "The isolated browser worker is not connected to this deployment. Only offline URL analysis was performed."
+          : "The browser worker did not complete this inspection. Offline URL analysis remains available; no successful page inspection is claimed."}</p>
+      <div class="result-grid">${browserRows.map(([label, value]) => `<span>${escapeHtml(String(label))}</span><span>${escapeHtml(String(value))}</span>`).join("")}
+        <span>Browser sandbox</span><span>${escapeHtml(browser?.browserSandbox || "NOT_REPORTED")}</span>
+        <span>Page title</span><span>${escapeHtml(browser?.pageTitle || "—")}</span>
+      </div>
+      ${Array.isArray(browser?.limitations) && browser.limitations.length
+        ? `<div class="browser-limitations"><strong>Inspection limitations</strong>${listMarkup(browser.limitations)}</div>`
+        : ""}
+      ${browser?.code ? `<p class="result-warning">Worker status: ${escapeHtml(browser.code)}</p>` : ""}
+    </section>`;
     const evidenceMarkup = reportEvidence.map(entry =>
       `<div class="report-evidence-item"><strong>${escapeHtml(entry.ruleCode)} · ${escapeHtml(entry.title)}</strong><small class="muted">Engine: ${escapeHtml(entry.engineId || "static-url-rules")}</small><p>${escapeHtml(entry.explanation)}</p></div>`
     ).join("");
@@ -228,9 +262,11 @@
       <div class="result-grid">
         <span>Verdict</span><strong>${escapeHtml(String(scan.verdict || "UNKNOWN").replaceAll("_", " "))}</strong>
         <span>Hostname</span><span>${escapeHtml(scan.destination?.hostname || item.host)}</span>
-        <span>Analysis mode</span><span>Offline multi-engine analysis</span>
+        <span>Analysis mode</span><span>${browserCompleted ? "Offline URL + isolated browser" : "Offline multi-engine analysis"}</span>
         <span>Scoring model</span><span>${escapeHtml(assessment.model || "Not available")}</span>
       </div>
+      ${browserMarkup}
+      <p class="muted">The numeric risk score is calculated from URL-level indicators. Browser evidence is displayed separately and is not included in that score.</p>
       <h3>Risk score breakdown</h3>
       <div class="risk-breakdown-list">${breakdownMarkup}</div>
       <h3>Analysis engines</h3>
@@ -265,7 +301,7 @@
           <p class="report-generated">Generated: ${escapeHtml(report.generatedAt ? formatDate(report.generatedAt) : "Unknown")}</p>
         </div>
       </details>
-      <div class="result-warning"><strong>Important:</strong> This score is a deterministic heuristic, not a probability of compromise or a safety certification. DLI does not contact, fetch, render or execute the submitted destination in this mode.</div>
+      <div class="result-warning"><strong>Important:</strong> The numeric score is a deterministic heuristic, not a probability of compromise or a safety certification. Browser inspection, when completed, is a bounded snapshot and does not prove that a page is safe.</div>
     </div>`;
   }
 
@@ -281,7 +317,7 @@
       <div class="skeleton-row"><span></span><i></i></div>
       <div class="skeleton-row"><span></span><i></i></div>
       <div class="skeleton-row"><span></span><i></i></div>
-      <p class="skeleton-caption">Checking URL indicators…</p>
+      <p class="skeleton-caption">Checking URL indicators and browser inspection availability…</p>
     </div>`;
   }
 
@@ -320,7 +356,7 @@
       }, 500);
 
       const controller = new AbortController();
-      timeout = setTimeout(() => controller.abort(), 10_000);
+      timeout = setTimeout(() => controller.abort(), 28_000);
       const response = await fetch(API_BASE_URL + "/api/v1/urls/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -332,7 +368,11 @@
         throw new Error(payload.error || "DLI scan engine unavailable");
       }
       output.innerHTML = resultMarkup(item, payload);
-      showToast("DLI static URL scan completed.");
+      const browserCompleted = payload.browserInspection?.status === "COMPLETED";
+      item.status = browserCompleted ? "BROWSER INSPECTED" : "STATIC SCAN";
+      persistHistory();
+      updateDashboard();
+      showToast(browserCompleted ? "DLI browser inspection completed." : "DLI offline URL scan completed.");
     } catch (error) {
       if (!item) {
         output.innerHTML = `<div class="result-warning">${escapeHtml(error.message || "Enter a valid HTTP or HTTPS URL.")}</div>`;

@@ -52,3 +52,12 @@ test("sticky header and mobile responsive rules are present", () => {
   assert.match(css, /\.topbar\s*\{[^}]*position:\s*sticky/s);
   assert.match(css, /@media\s*\(max-width:\s*720px\)/);
 });
+
+test("scan results distinguish offline URL scoring from isolated browser inspection", () => {
+  assert.match(js, /scan\.browserInspection/);
+  assert.match(js, /browser-inspection-card/);
+  assert.match(js, /browserSandbox/);
+  assert.match(js, /numeric risk score is calculated from URL-level indicators/);
+  assert.match(js, /28_000/);
+  assert.match(css, /\.browser-inspection-card/);
+});
