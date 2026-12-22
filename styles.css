@@ -243,3 +243,5 @@
 .dark-theme .engine-state-complete{background:#193a30;color:#9ce0bd}
 .dark-theme .engine-state-other{background:#3a301d;color:#f2d69e}
 @media(max-width:620px){.engine-card-grid{grid-template-columns:1fr}.engine-card{min-height:168px;padding:15px}}
+
+.browser-inspection-card{margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:8px;background:#f8fafc}.browser-inspection-card>.muted{margin:8px 0 12px}.browser-inspection-card .result-grid{margin-top:10px}.browser-limitations{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:10px;color:#536271}.browser-limitations strong{font-size:10px}.browser-limitations ul{margin:7px 0 0;padding-left:18px;line-height:1.7}
