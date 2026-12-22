@@ -69,6 +69,27 @@ const REDIRECT_PARAMETER_NAMES = new Set([
   "return", "return_to", "continue", "destination", "dest", "target"
 ]);
 
+/** Execute one detector in isolation. Failure metadata is deliberately generic. */
+export function executeDetectorSafely(
+  detector: Detector,
+  raw: string,
+  hostname: string
+): { status: "COMPLETED" | "FAILED"; findings: ScanFinding[] } {
+  try {
+    const findings = detector.run(raw, hostname);
+    if (!Array.isArray(findings)) throw new TypeError("Detector returned a non-array result");
+    return { status: "COMPLETED", findings };
+  } catch {
+    return { status: "FAILED", findings: [] };
+  }
+}
+
+function isOfficialBrandHostname(hostname: string): boolean {
+  return Object.values(OFFICIAL_BRAND_DOMAINS).some((domains) =>
+    domains.some((domain) => hostname === domain || hostname.endsWith("." + domain))
+  );
+}
+
 function finding(
   code: string,
   severity: ScanFinding["severity"],
@@ -208,6 +229,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   const validation = validateSubmittedUrl(input);
   const raw = typeof input === "string" ? input.trim() : "";
   const extraFindings: ScanFinding[] = [];
+  const failedEngineIds: string[] = [];
   const findingEngineByCode = new Map<string, string>();
   const executions: EngineExecution[] = [{
     id: "static-url-rules",
@@ -257,7 +279,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
   const hasBrandDomainMismatch = extraFindings.some(
     (item) => item.code === "BRAND_DOMAIN_SUFFIX_MISMATCH"
   );
-  const suppressBroadBrandToken = hasBrandDomainMismatch || isOfficialBrandHostname(validation.hostname);
+  const suppressBroadBrandToken = hasBrandDomainMismatch || (validation.ok && isOfficialBrandHostname(validation.hostname));
   const baseFindings = suppressBroadBrandToken
     ? base.findings.filter((item) => item.code !== "BRAND_NAME_IN_HOST")
     : base.findings;
@@ -321,6 +343,7 @@ export function scanUrlWithEngines(input: unknown): MultiEngineScanResult {
         findingCount: findings.length,
         completedEngines,
         skippedEngines,
+        failedEngines,
         statement: !validation.ok
           ? "The URL failed validation. A risk score was not calculated."
           : "This is a limited, offline heuristic assessment. A low score does not prove the destination is safe."
