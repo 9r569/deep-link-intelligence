@@ -12,7 +12,7 @@ export interface UrlScanResult {
   engine: "DLI_STATIC_HEURISTIC";
   mode: "STATIC_ONLY";
   verdict: "LOW_RISK" | "SUSPICIOUS" | "HIGH_RISK" | "INVALID";
-  riskScore: number;
+  riskScore: number | null;
   confidence: "LIMITED";
   inspectedAt: string;
   destination: { hostname: string; scheme: string; redactedUrl: string };
@@ -63,7 +63,7 @@ export function scanUrl(input: unknown): UrlScanResult {
       engine: "DLI_STATIC_HEURISTIC",
       mode: "STATIC_ONLY",
       verdict: "INVALID",
-      riskScore: 0,
+      riskScore: null,
       confidence: "LIMITED",
       inspectedAt,
       destination: { hostname: "", scheme: "", redactedUrl: "" },
