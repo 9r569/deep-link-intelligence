@@ -261,3 +261,14 @@
 .cloud-scan-result a{color:#168fc1;font-weight:800}
 .dark-theme .cloud-scan-token{background:#14212a;color:#e8f0f5;border-color:#344754}
 @media(max-width:720px){.cloud-scan-form .primary-button{width:100%}}
+
+
+/* Live API status and readable connection feedback. */
+.environment.is-online{color:#238457}
+.environment.is-online i{background:#22a06b}
+.environment.is-offline{color:#b7791f}
+.environment.is-offline i{background:#d99a32}
+.metric-online{font-size:23px;color:#238457}
+.metric-offline{font-size:23px;color:#bf8427}
+#engineStatusDetail{line-height:1.55}
+@media(max-width:520px){.environment{letter-spacing:.45px}}
