@@ -70,7 +70,7 @@ test("dashboard labels distinguish API availability, heuristic URL analysis and 
   assert.match(html, /Cloud browser scan/);
   assert.match(html, /separate, manually requested workflow/i);
   assert.match(js, /function updateApiStatus\(payload\)/);
-  assert.match(js, /payload\.scanMode === "LIVE_NETWORK"/);
+  assert.doesNotMatch(js, /payload\.scanMode === "LIVE_NETWORK"/);
   assert.match(js, /workflowUrl \|\| "https:\/\/github\.com\/9r569\/deep-link-intelligence\/actions\/workflows\/manual-browser-scan\.yml"/);
 });
 
@@ -85,4 +85,25 @@ test("history records real scan lifecycle states instead of an uninspected place
   assert.match(js, /item\.status = browserCompleted/);
   assert.match(js, /SCAN TIMED OUT/);
   assert.match(js, /SCAN FAILED/);
+});
+
+test("overview dashboard analytics are derived from actual saved scan records", () => {
+  assert.match(html, /id="metricTotal"/);
+  assert.match(html, /id="metricHighRisk"/);
+  assert.match(html, /id="metricBrowser"/);
+  assert.match(html, /id="metricFailed"/);
+  assert.match(html, /id="activityChart"/);
+  assert.match(html, /id="riskDistribution"/);
+  assert.match(js, /function renderOverviewAnalytics/);
+  assert.match(js, /item\.scanLevel = assessment\.level/);
+  assert.match(js, /item\.browserStatus = payload\.browserInspection/);
+  assert.match(js, /item\.status = "SCAN RUNNING"/);
+  assert.match(js, /No assessment data available yet/);
+  assert.match(css, /\.dashboard-kpis/);
+  assert.match(css, /\.dashboard-analytics/);
+});
+test("API connection indicators reflect the health endpoint without inventing scan mode", () => {
+  assert.match(html, /id="sidebarEngineStatus"/);
+  assert.match(js, /API health confirmed/);
+  assert.doesNotMatch(js, /LIVE_NETWORK/);
 });
