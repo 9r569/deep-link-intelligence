@@ -19,6 +19,14 @@ A valid URL is not necessarily safe. The current 10-engine offline suite analyse
 
 The Fastify API and dashboard are served from one Render origin at `https://deep-link-intelligence-api.onrender.com`. The API provides local syntax validation and the offline multi-engine suite; it intentionally does not fetch user-supplied URLs.
 
+## Risk scoring and scan reports
+
+The offline multi-engine response includes `riskAssessment` and a versioned `report` (`DLI_SCAN_REPORT_V1`). The score uses deterministic category-weighted heuristics: the strongest finding in a category contributes its full weight, additional findings in that same category contribute 25% of their combined weight, and independent categories are added up to 100. This discount is intended to reduce correlated-signal double-counting.
+
+Risk bands are Low (0–19), Medium (20–39), High (40–69) and Critical (70–100). A URL that fails validation is **UNSCORABLE** and has a null risk score; it is not assigned a zero-risk result. Confidence remains LIMITED because this mode only evaluates the submitted URL string and does not inspect the destination website.
+
+The report separates checks that were performed, checks that were not performed, and integrations that are not configured. Finding evidence identifies the matched rule and responsible engine, and deliberately excludes raw URL paths and query values. The score is a heuristic indicator, not a probability of compromise or a safety certification. Thresholds and weights are an initial policy version and require calibration against a labelled validation dataset before being treated as predictive.
+
 ## Publish with GitHub Pages
 
 1. Open **Settings → Pages** in this repository.
