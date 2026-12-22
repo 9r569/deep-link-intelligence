@@ -105,5 +105,5 @@ test("overview dashboard analytics are derived from actual saved scan records", 
 test("API connection indicators reflect the health endpoint without inventing scan mode", () => {
   assert.match(html, /id="sidebarEngineStatus"/);
   assert.match(js, /API health confirmed/);
-  assert.doesNotMatch(js, /LIVE_NETWORK/);
+  assert.doesNotMatch(js, /payload\.scanMode/);
 });
