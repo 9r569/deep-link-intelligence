@@ -407,15 +407,40 @@
 
   function renderHistory() {
     const target = $("#historyList");
-    if (!historyItems.length) {
+    if (!target) return;
+    const search = ($("#historySearch")?.value || "").trim().toLowerCase();
+    const filter = $("#historyFilter")?.value || "all";
+    const filtered = historyItems.filter(item => {
+      const host = String(item.host || "").toLowerCase();
+      const status = String(item.status || "NOT INSPECTED").toUpperCase();
+      const matchesSearch = !search || host.includes(search);
+      const matchesFilter = filter === "all"
+        || (filter === "static" && status === "STATIC SCAN")
+        || (filter === "browser" && status === "BROWSER INSPECTED")
+        || (filter === "pending" && status !== "STATIC SCAN" && status !== "BROWSER INSPECTED");
+      return matchesSearch && matchesFilter;
+    });
+    const count = $("#historyCount");
+    if (count) count.textContent = `${filtered.length} of ${historyItems.length} records`;
+    if (!filtered.length) {
       target.className = "empty-state";
-      target.textContent = "No local URL-check history.";
+      target.textContent = historyItems.length
+        ? "No inspections match these filters."
+        : "No local inspection history.";
       return;
     }
     target.className = "history-table";
-    target.innerHTML = historyItems.map(item =>
-      `<div class="provider-row"><span><strong>${escapeHtml(item.host)}</strong><br><small class="muted">${escapeHtml(item.protocol)} · ${escapeHtml(formatDate(item.time))}</small></span><b class="muted">Not inspected</b></div>`
-    ).join("");
+    target.innerHTML = filtered.map(item => {
+      const status = String(item.status || "NOT INSPECTED").toUpperCase();
+      const label = status === "BROWSER INSPECTED" ? "Browser inspected"
+        : status === "STATIC SCAN" ? "Static scan completed" : "Not inspected";
+      const stateClass = status === "BROWSER INSPECTED" ? "history-status history-status-browser"
+        : status === "STATIC SCAN" ? "history-status history-status-static" : "history-status";
+      return `<div class="history-record">
+        <div class="history-record-main"><strong>${escapeHtml(item.host || "Unknown host")}</strong><small>${escapeHtml(item.protocol || "URL")} · ${escapeHtml(formatDate(item.time))}</small></div>
+        <span class="${stateClass}">${label}</span>
+      </div>`;
+    }).join("");
   }
 
   function updateDashboard() {
@@ -553,6 +578,11 @@
     renderHistory();
     showToast("Local inspection data deleted.");
   });
+
+  const historySearch = $("#historySearch");
+  const historyFilter = $("#historyFilter");
+  if (historySearch) historySearch.addEventListener("input", renderHistory);
+  if (historyFilter) historyFilter.addEventListener("change", renderHistory);
 
   try {
     if (localStorage.getItem(THEME_KEY) === "dark") document.body.classList.add("dark-theme");
