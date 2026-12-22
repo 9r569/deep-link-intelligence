@@ -113,6 +113,7 @@ export async function inspectPageInBrowser(input: unknown): Promise<BrowserInspe
   try {
     browser = await chromium.launch({
       headless: true,
+      chromiumSandbox: true,
       proxy: { server: proxy.server },
       args: [
         "--disable-quic",
@@ -223,4 +224,9 @@ export async function inspectPageInBrowser(input: unknown): Promise<BrowserInspe
   } finally {
     await browser?.close().catch(() => undefined);
   }
+}
+
+
+export function isBrowserProxyConfigured(): boolean {
+  return proxyConfiguration() !== null;
 }

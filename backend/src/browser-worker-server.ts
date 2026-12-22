@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { timingSafeEqual } from "node:crypto";
-import { inspectPageInBrowser, type BrowserInspectionResult } from "./security/browser-inspection";
+import { inspectPageInBrowser, isBrowserProxyConfigured, type BrowserInspectionResult } from "./security/browser-inspection";
 
 type Inspector = (url: unknown) => Promise<BrowserInspectionResult>;
 
@@ -16,13 +16,13 @@ export function buildBrowserWorkerApp(inspector: Inspector = inspectPageInBrowse
   const app = Fastify({ logger: false, bodyLimit: 4 * 1024, requestTimeout: 25_000, ajv: { customOptions: { removeAdditional: false } } });
 
   app.get("/health", async (_request, reply) => {
-    const configured = Boolean(process.env.DLI_SCAN_WORKER_TOKEN && process.env.DLI_EGRESS_PROXY_URL);
+    const configured = Boolean(process.env.DLI_SCAN_WORKER_TOKEN && process.env.DLI_SCAN_WORKER_TOKEN.length >= 32 && isBrowserProxyConfigured());
     return reply.code(configured ? 200 : 503).send({
       status: configured ? "ready" : "not_ready",
       service: "dli-isolated-browser-worker",
       browser: "playwright",
-      proxyConfigured: Boolean(process.env.DLI_EGRESS_PROXY_URL),
-      authenticationConfigured: Boolean(process.env.DLI_SCAN_WORKER_TOKEN),
+      proxyConfigured: isBrowserProxyConfigured(),
+      authenticationConfigured: Boolean(process.env.DLI_SCAN_WORKER_TOKEN && process.env.DLI_SCAN_WORKER_TOKEN.length >= 32),
       maxConcurrentScans: 1
     });
   });

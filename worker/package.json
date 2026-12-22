@@ -1,0 +1,9 @@
+{
+  "name": "dli-browser-worker-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned browser runtime dependency for DLI isolated inspection worker",
+  "dependencies": {
+    "playwright": "1.55.0"
+  }
+}
